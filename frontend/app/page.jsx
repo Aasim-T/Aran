@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useRef, useState } from 'react';
 
@@ -56,9 +56,9 @@ function RiskTimeline({ isDemo }) {
   const samples = history.slice(-(hours + 1));
 
   return (
-    <section className="glass card timeline" aria-labelledby="timeline-title">
-      <div className="card-heading">
-        <div><h2 id="timeline-title">Risk timeline</h2><p>Hourly threat score</p></div>
+    <section className="panel timeline" aria-labelledby="timeline-title">
+      <div className="panel-heading">
+        <h2 id="timeline-title">Risk timeline</h2>
         {isDemo && (
           <select aria-label="Timeline period" value={hours} onChange={event => setHours(Number(event.target.value))}>
             <option value={24}>24 hours</option>
@@ -72,7 +72,7 @@ function RiskTimeline({ isDemo }) {
             <div className="chart-scale"><span>100</span><span>50</span><span>0</span></div>
             <div className="chart-grid">
               {samples.map((score, index) => (
-                <div key={index} className="chart-column" title={`${hours - index}h ago · ${score} / 100`}>
+                <div key={index} className="chart-column" title={`${hours - index}h ago / ${score} / 100`}>
                   <span style={{ '--score': `${score}%` }} />
                 </div>
               ))}
@@ -80,7 +80,7 @@ function RiskTimeline({ isDemo }) {
             <div className="chart-time"><span>−{hours}h</span><span>−{hours / 2}h</span><span>Now</span></div>
           </div>
           <details>
-            <summary>View sample values</summary>
+            <summary>View hourly samples</summary>
             <table>
               <thead><tr><th scope="col">Sample time</th><th scope="col">Threat score</th></tr></thead>
               <tbody>
@@ -91,7 +91,7 @@ function RiskTimeline({ isDemo }) {
             </table>
           </details>
         </>
-      ) : <p className="empty">This snapshot contains a single reading. Historical samples are unavailable.</p>}
+      ) : <p className="empty">This snapshot contains one reading.</p>}
     </section>
   );
 }
@@ -104,9 +104,8 @@ function SignalBreakdown({ data }) {
   ];
 
   return (
-    <section className="glass card">
+    <section className="panel">
       <h2>Signal breakdown</h2>
-      <p>Points contributing to the threat score</p>
       <ul className="signals">
         {signals.map(([label, points]) => (
           <li key={label}>
@@ -121,14 +120,11 @@ function SignalBreakdown({ data }) {
 
 function VaultDetails({ data, tier }) {
   return (
-    <section className="glass card">
-      <h2>Vault details</h2>
-      <dl className="vault-details">
+    <dl className="vault-details" aria-label="Vault details">
         <div><dt>Vault balance</dt><dd className="balance">{formatBalance(data.testAssetBalance)} <small>demo tokens</small></dd></div>
-        <div><dt>Defense tier</dt><dd>{data.tier} / {tier}</dd></div>
+        <div><dt>Defense tier</dt><dd className="status">Tier {data.tier} / {tier}</dd></div>
         <div><dt>Vault epoch</dt><dd>{data.vaultEpoch}</dd></div>
       </dl>
-    </section>
   );
 }
 
@@ -170,8 +166,14 @@ export default function Dashboard() {
   return (
     <div className="shell">
       <header className="topbar">
-        <a className="brand" href="#overview"><span className="brand-mark" aria-hidden="true">A</span>AEGIS</a>
-        <div className="workspace"><span className="network">Base Sepolia</span><span>{snapshot ? 'Imported snapshot' : 'Demo workspace'}</span></div>
+        <a className="brand" href="#overview">Aegis<span>.</span></a>
+        <nav className="nav" aria-label="Dashboard">
+          <ul>
+            {Object.entries(views).map(([id, label]) => (
+              <li key={id}><a href={`#${id}`} aria-current={view === id ? 'page' : undefined}>{label}</a></li>
+            ))}
+          </ul>
+        </nav>
         <div className="actions">
           {snapshot && (
             <button type="button" disabled={importing} onClick={() => { setSnapshot(null); setError(''); }}>
@@ -185,39 +187,32 @@ export default function Dashboard() {
         <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={importSnapshot} />
       </header>
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="workspace-grid">
-        <aside>
-          <nav className="glass nav" aria-label="Dashboard">
-            <ul>
-              {Object.entries(views).map(([id, label]) => (
-                <li key={id}><a href={`#${id}`} aria-current={view === id ? 'page' : undefined}>{label}</a></li>
-              ))}
-            </ul>
-          </nav>
-        </aside>
-        <main>
-          <section id="overview" hidden={view !== 'overview'}>
-            <div className="glass hero" data-tier={data.tier}>
-              <div className="hero-art" aria-hidden="true" />
-              <div className="hero-copy">
-                <h1>Vault overview</h1>
-                <div className="status">{status}</div>
-                <p>{description}</p>
-              </div>
+      <main>
+        <section id="overview" hidden={view !== 'overview'}>
+          <div className="vault-header" data-tier={data.tier}>
+            <div className="vault-copy">
+              <h1>{status}</h1>
+              <p>{description}</p>
+            </div>
+            <div className="vault-context">
+              <span>Base Sepolia</span>
+              <span>{snapshot ? 'Imported snapshot' : 'Demo data'}</span>
+            </div>
+            <div className="vault-strip">
               <div className="score">
-                <div className="dial" aria-hidden="true" style={{ '--score': `${data.threatScore}%` }}>
-                  <span>{data.threatScore}<small>/ 100</small></span>
-                </div>
-                <div>Threat score<span className="sr-only"> {data.threatScore} out of 100</span></div>
+                <div className="score-label">Threat score</div>
+                <div className="score-value">{data.threatScore}<small> / 100</small></div>
+                <meter aria-label="Threat score" min={0} max={100} value={data.threatScore} />
               </div>
-            </div>
-            <div className="cards">
               <VaultDetails data={data} tier={tier} />
-              <SignalBreakdown data={data} />
-              <RiskTimeline isDemo={!snapshot} />
             </div>
-          </section>
-          <section className="glass detail" id="activity" hidden={view !== 'activity'}>
+          </div>
+          <div className="overview-grid">
+            <RiskTimeline isDemo={!snapshot} />
+            <SignalBreakdown data={data} />
+          </div>
+        </section>
+        <section className="panel detail" id="activity" hidden={view !== 'activity'}>
             <h1>Activity log</h1>
             {snapshot ? <p>Snapshot imported at defense tier {data.tier} with threat score {data.threatScore}.</p> : (
               <ul className="activity">
@@ -227,7 +222,7 @@ export default function Dashboard() {
               </ul>
             )}
           </section>
-          <section className="glass detail" id="tiers" hidden={view !== 'tiers'}>
+        <section className="panel detail" id="tiers" hidden={view !== 'tiers'}>
             <h1>Defense tiers</h1>
             <dl className="tier-list">
               {tiers.map(([name, , details], index) => (
@@ -238,8 +233,7 @@ export default function Dashboard() {
               ))}
             </dl>
           </section>
-        </main>
-      </div>
+      </main>
     </div>
   );
 }

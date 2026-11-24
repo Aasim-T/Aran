@@ -1,4 +1,6 @@
-﻿import './dashboard.css';
+import '@fontsource-variable/manrope';
+import '@fontsource/cormorant-garamond/latin-400-italic.css';
+import './dashboard.css';
 
 export const metadata = {
   title: 'AEGIS | Security console',
@@ -12,3 +14,4 @@ export default function RootLayout({ children }) {
     </html>
   );
 }
+
