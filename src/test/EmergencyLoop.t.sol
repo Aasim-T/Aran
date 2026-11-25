@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.29;
 
-import {AegisVault} from "../src/AegisVault.sol";
-import {AegisReactive} from "../src/AegisReactive.sol";
-import {AegisVerdict} from "../src/AegisVerdict.sol";
-import {AegisVerdictRegistry} from "../src/AegisVerdictRegistry.sol";
-import {DemoAsset, DemoPool} from "../src/AegisDemoSignals.sol";
+import {AegisVault} from "../AegisVault.sol";
+import {AegisReactive} from "../AegisReactive.sol";
+import {AegisVerdict} from "../AegisVerdict.sol";
+import {AegisVerdictRegistry} from "../AegisVerdictRegistry.sol";
+import {DemoAsset, DemoPool} from "../AegisDemoSignals.sol";
 import {IReactive} from "@reactive/src/interfaces/IReactive.sol";
 import {ISystemContract} from "@reactive/src/interfaces/ISystemContract.sol";
 import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
