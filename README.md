@@ -1,5 +1,7 @@
 ﻿# AEGIS
 
+The AEGIS drone black box is available at `/drone`. See the [black-box setup and testnet guide](src/blackbox/README.md). The vault dashboard is at `/`.
+
 AEGIS is a testnet DeFi risk shield for the Reactive Omni Buildathon. It watches an ERC-20 vault on Base Sepolia and AMM reserve events on Base Sepolia or Unichain Sepolia. A Lasna contract combines outflow, price, and approval signals. A local neural model handles ambiguous cases and the Lasna contract can request an emergency freeze directly.
 
 ## Defense tiers
