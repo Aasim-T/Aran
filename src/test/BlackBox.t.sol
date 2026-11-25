@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.29;
+
+import {Vm} from "./EmergencyLoop.t.sol";
+import {FlightRegistry} from "../blackbox/FlightRegistry.sol";
+import {FlightEvidence} from "../blackbox/FlightEvidence.sol";
+import {FlightJudge} from "../blackbox/FlightJudge.sol";
+import {IReactive} from "@reactive/src/interfaces/IReactive.sol";
+import {ISystemContract} from "@reactive/src/interfaces/ISystemContract.sol";
+import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
+
+contract BlackBoxSystem {
+    bytes public payload;
+    address public target;
+    uint256 public callbacks;
+    bool public cron;
+
+    function subscribe(uint256 chain, address, uint256, uint256, uint256, uint256) external {
+        if (chain == 5318007) cron = true;
+    }
+
+    function unsubscribe(uint256 chain, address, uint256, uint256, uint256, uint256) external {
+        require(chain == 5318007);
+        cron = false;
+    }
+
+    function requestCallbackV_1_0(ISystemContract.CallbackConfiguration_V_1_0 calldata config) external {
+        require(config.chainId == 84532);
+        payload = config.payload;
+        target = config.recipient;
+        callbacks++;
+    }
+}
+
+contract BlackBoxTest {
+    Vm private constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
+    address private constant PROXY = address(0x901);
+    address private constant REVIEWER = address(0x902);
+    address private constant WITNESS = address(0x903);
+    address private constant MODEL = address(0x904);
+    address private constant SYSTEM = 0x8888888888888888888888888888888888888888;
+    bytes32 private constant FLIGHT = keccak256("flight");
+    bytes32 private constant FRAME = keccak256("frame");
+    bytes32 private constant PACKET = keccak256("packet");
+    bytes32 private constant HEAD = keccak256("head");
+    bytes32 private constant WEIGHTS = keccak256("weights");
+    bytes32 private constant RESULT = keccak256("result");
+    BlackBoxSystem private constant system = BlackBoxSystem(SYSTEM);
+    FlightJudge private judge;
+    FlightEvidence private source;
+    FlightRegistry private registry;
+
+    function setUp() public {
+        vm.etch(SYSTEM, address(new BlackBoxSystem()).code);
+        judge = new FlightJudge();
+        registry = new FlightRegistry(IPayable(payable(PROXY)), address(judge), address(this), REVIEWER);
+        source = new FlightEvidence(WITNESS, MODEL);
+        judge.configure(address(registry), address(source));
+        registry.openFlight(FLIGHT);
+    }
+
+    function testBreachWithReportsBeforeCaseAndIdenticalReplay() public {
+        _vision(1);
+        _seal();
+        _observe(FRAME, true);
+        _open();
+        _deliver();
+        _deliver();
+        _assertVerdict(1, 1);
+        (,, bytes32 digest) = registry.verdicts(FLIGHT);
+        require(digest == 0x780f74a4c189c411fa0a9f7c3869b99ff037725633d360d9b37d04d9b5d56197);
+        require(system.callbacks() == 1 && !system.cron());
+    }
+
+    function testClearVisionChangesOutcomeForSameActuatorEvent() public {
+        _open();
+        _observe(FRAME, true);
+        _seal();
+        _vision(2);
+        _deliver();
+        _assertVerdict(2, 3);
+    }
+
+    function testObservedNonReleaseAndUsableVisionIsNoBreach() public {
+        _open();
+        _seal();
+        _vision(1);
+        _observe(FRAME, false);
+        _deliver();
+        _assertVerdict(2, 2);
+    }
+
+    function testCronClosesMissingWitnessAndLateEvidenceCannotChangeIt() public {
+        _seal();
+        _vision(1);
+        _open();
+        require(system.cron());
+        _cron();
+        require(system.callbacks() == 0);
+        vm.warp(block.timestamp + 90);
+        _cron();
+        _observe(FRAME, true);
+        _deliver();
+        _assertVerdict(3, 4);
+        require(!system.cron() && system.callbacks() == 1);
+    }
+
+    function testMismatchedFramesRequireReview() public {
+        _seal();
+        _open();
+        _vision(1);
+        _observe(keccak256("different frame"), true);
+        _deliver();
+        _assertVerdict(3, 5);
+    }
+
+    function testUncertainVisionRequiresReview() public {
+        _seal();
+        _open();
+        _observe(FRAME, true);
+        _vision(3);
+        _deliver();
+        _assertVerdict(3, 6);
+    }
+
+    function testUnauthorizedAttestationAndCallbackCannotPublish() public {
+        vm.expectRevert(FlightEvidence.Unauthorized.selector);
+        source.observe(FLIGHT, 1, FRAME, PACKET, true);
+        (bool sent,) =
+            address(registry).call(abi.encodeCall(FlightRegistry.publishVerdict, (address(judge), FLIGHT, 1, 1, HEAD)));
+        require(!sent);
+    }
+
+    function _assertVerdict(uint8 expected, uint8 expectedReason) private view {
+        (uint8 outcome, uint8 reason, bytes32 digest) = registry.verdicts(FLIGHT);
+        require(outcome == expected && reason == expectedReason && digest != bytes32(0));
+        require(registry.activeCase() == bytes32(0));
+    }
+
+    function _open() private {
+        vm.recordLogs();
+        vm.prank(REVIEWER);
+        registry.openCase(FLIGHT, 1);
+        _react(_latest(84532));
+    }
+
+    function _seal() private {
+        vm.recordLogs();
+        registry.sealFlight(FLIGHT, 1, 5, bytes32(0), HEAD, FRAME, PACKET);
+        _react(_latest(84532));
+    }
+
+    function _observe(bytes32 frame, bool released) private {
+        vm.recordLogs();
+        vm.prank(WITNESS);
+        source.observe(FLIGHT, 1, frame, PACKET, released);
+        _react(_latest(1301));
+    }
+
+    function _vision(uint8 finding) private {
+        vm.recordLogs();
+        vm.prank(MODEL);
+        source.attestVision(FLIGHT, 1, FRAME, WEIGHTS, RESULT, finding);
+        _react(_latest(1301));
+    }
+
+    function _cron() private {
+        IReactive.LogRecord memory log;
+        log.chainId = 5318007;
+        log.contractAddress = 0x0000000000000000000000000000000000fffFfF;
+        log.topic0 = 0x04463f7c1651e6b9774d7f85c85bb94654e3c46ca79b0c16fb16d4183307b687;
+        _react(log);
+    }
+
+    function _latest(uint256 chainId) private returns (IReactive.LogRecord memory log) {
+        Vm.Log[] memory entries = vm.getRecordedLogs();
+        Vm.Log memory entry = entries[entries.length - 1];
+        log.chainId = chainId;
+        log.contractAddress = entry.emitter;
+        log.topic0 = uint256(entry.topics[0]);
+        log.topic1 = uint256(entry.topics[1]);
+        log.topic2 = uint256(entry.topics[2]);
+        log.data = entry.data;
+    }
+
+    function _react(IReactive.LogRecord memory log) private {
+        vm.prank(SYSTEM);
+        judge.react(log);
+    }
+
+    function _deliver() private {
+        bytes memory data = system.payload();
+        address sender = address(judge);
+        address target = system.target();
+        assembly {
+            mstore(add(data, 36), sender)
+        }
+        vm.prank(PROXY);
+        (bool delivered,) = target.call(data);
+        require(delivered, "Verdict callback failed");
+    }
+}
