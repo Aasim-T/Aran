@@ -17,7 +17,7 @@ $env:AEGIS_VISION_MODEL = (Resolve-Path efficientdet_lite0.tflite).Path
 npm run dev
 ```
 
-Open `http://127.0.0.1:3000/drone`. Run the clear, occupied, and missing-observer scenarios. The Python worker runs EfficientDet-Lite0 on the exact PNG displayed in the console. The occupied image includes a public-domain NASA photograph composited into the simulated camera view. These fixtures demonstrate inference and are unsuitable for assessing accuracy in flight.
+Open `http://127.0.0.1:3000/`. Run the clear, occupied, and missing-observer scenarios. The Python worker runs EfficientDet-Lite0 on the exact PNG displayed in the console. The occupied image includes a public-domain NASA photograph composited into the simulated camera view. These fixtures demonstrate inference and are unsuitable for assessing accuracy in flight.
 
 The local console signs the five flight records with a browser-local demo wallet, encrypts the packet, and verifies it against local checkpoints. **Test one-byte tampering** changes a copy and checks it against the original seal. The on-chain verifier accepts the four-part handoff described below.
 

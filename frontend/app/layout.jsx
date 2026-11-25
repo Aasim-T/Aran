@@ -1,17 +1,11 @@
 import '@fontsource-variable/manrope';
-import '@fontsource/cormorant-garamond/latin-400-italic.css';
-import './dashboard.css';
+import './drone/drone.css';
 
 export const metadata = {
-  title: 'AEGIS | Security console',
-  description: 'Monitor vault health, risk signals, and automated defenses.',
+  title: 'AEGIS | Flight recorder',
+  description: 'Record a simulated delivery, inspect signed flight events, and verify published drone evidence.',
 };
 
 export default function RootLayout({ children }) {
-  return (
-    <html lang="en">
-      <body>{children}</body>
-    </html>
-  );
+  return <html lang="en"><body>{children}</body></html>;
 }
-

@@ -1,13 +1,27 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.29;
 
-import {Vm} from "./EmergencyLoop.t.sol";
 import {FlightRegistry} from "../blackbox/FlightRegistry.sol";
 import {FlightEvidence} from "../blackbox/FlightEvidence.sol";
 import {FlightJudge} from "../blackbox/FlightJudge.sol";
 import {IReactive} from "@reactive/src/interfaces/IReactive.sol";
 import {ISystemContract} from "@reactive/src/interfaces/ISystemContract.sol";
 import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
+
+interface Vm {
+    struct Log {
+        bytes32[] topics;
+        bytes data;
+        address emitter;
+    }
+
+    function etch(address target, bytes calldata code) external;
+    function warp(uint256 timestamp) external;
+    function expectRevert(bytes4 selector) external;
+    function recordLogs() external;
+    function prank(address sender) external;
+    function getRecordedLogs() external returns (Log[] memory);
+}
 
 contract BlackBoxSystem {
     bytes public payload;

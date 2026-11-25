@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { Wallet, ZeroHash, hexlify, randomBytes } from 'ethers';
 import {
   addRecord, encryptFlight, evaluateEvidence, flightDocument, outcomes, reasons, sha256, verifyPacket,
@@ -60,13 +59,16 @@ export default function DroneConsole() {
   const [key, setKey] = useState('');
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const [operation, setOperation] = useState('record');
   const [busy, setBusy] = useState(false);
   const [frameUrl, setFrameUrl] = useState('');
   const result = imported ?? flight;
 
   async function run() {
+    setOperation('record');
     setBusy(true);
     setError('');
+    setFlight(null);
     setStatus('Recording flight and running vision inference…');
     setImported(null);
     if (frameUrl) URL.revokeObjectURL(frameUrl);
@@ -98,8 +100,10 @@ export default function DroneConsole() {
 
   async function verifyImport(event) {
     event.preventDefault();
+    setOperation('verify');
     setBusy(true);
     setError('');
+    setFlight(null);
     setStatus('Reading testnet receipts and checking the evidence…');
     setImported(null);
     if (frameUrl) URL.revokeObjectURL(frameUrl);
@@ -131,29 +135,26 @@ export default function DroneConsole() {
 
   return (
     <main className="drone-console">
-      <header className="drone-header">
-        <Link href="/" className="drone-brand">AEGIS</Link>
-        <span>{imported ? 'Testnet evidence' : 'Local simulator'}</span>
+      <header className="mast">
+        <a href="#recorder" className="brand"><i aria-hidden="true">◈</i> AEGIS</a>
+        <nav aria-label="Workspace"><a href="#timeline">Flight timeline</a><a href="#verify">Verify evidence ↗</a></nav>
       </header>
-      <div className="drone-title">
-        <h1>Drone black box</h1>
-        <p>Reconstruct a delivery and verify the evidence behind its verdict.</p>
+      <div className="workspace" id="recorder">
+      <div className="intro">
+        <div><p className="kicker">Drone black box</p><h1>Flight recorder<span>.</span></h1></div>
+        <p>Reconstruct a delivery from its camera frame, signed events, and independent evidence.</p>
       </div>
       <div className="drone-workbench">
         <figure className="drone-feed">
-          {/* The raw PNG must stay identifiable as the exact frame submitted to the model. */}
+          <div className="feed-heading"><strong>Camera evidence</strong><span>{imported ? 'Imported PNG' : 'Simulator PNG'}</span></div>
           <div className="blackbox-frame">
             <img src={frameUrl || `/blackbox/${scenarios[scenario].image}.png`}
-              alt="Recorded simulator camera frame" width={512} height={512} />
+              alt={imported ? 'Verified camera frame from the imported packet' : `Simulated camera frame for ${scenarios[scenario].label}`} width={512} height={512} />
           </div>
-          <figcaption><span>Recorded camera</span><strong>{imported ? 'Imported evidence' : scenarios[scenario].label}</strong></figcaption>
+          <figcaption><span>Frame source</span><strong>{imported ? 'Verified packet' : scenarios[scenario].label}</strong></figcaption>
         </figure>
-        <section className="drone-controls" aria-labelledby="blackbox-outcome">
-          <div className="drone-state" aria-live="polite">
-            <span>{imported ? 'Published verdict' : 'Local verdict'}</span>
-            <h2 id="blackbox-outcome">{result ? outcomes[result.outcome] : 'Awaiting evidence'}</h2>
-            {result && <p>{reasons[result.reason]}</p>}
-          </div>
+        <section className="drone-controls" aria-label="Recorder controls">
+          <h2>Recorder controls</h2>
           <label htmlFor="drone-scene">Simulator scenario</label>
           <select id="drone-scene" value={scenario} disabled={busy}
             onChange={event => {
@@ -169,20 +170,25 @@ export default function DroneConsole() {
               <option key={value} value={value}>{detail.label}</option>)}
           </select>
           <button className="drone-primary" type="button" onClick={run} disabled={busy} aria-busy={busy}>
-            Run simulated flight
+            {busy ? 'Processing…' : 'Run simulated flight'}
           </button>
+          <div className="drone-state" data-outcome={result?.outcome} aria-live="polite">
+            <span>{imported ? 'Published verdict' : 'Local verdict'}</span>
+            <h3>{result ? outcomes[result.outcome] : 'Awaiting evidence'}</h3>
+            <p>{result ? reasons[result.reason] : 'Run a scenario to check the release against the camera and observer reports.'}</p>
+          </div>
           {flight && !imported && <>
             <button type="button" onClick={checkTamper} disabled={busy}>Test one-byte tampering</button>
             <button type="button" onClick={() =>
               download('flight.aegis', new Blob([flight.packet], { type: 'application/json' }))}>Download encrypted record</button>
             <details><summary>Local decryption key</summary><code className="blackbox-key">{flight.key}</code></details>
           </>}
-          {status && <p role="status">{status}</p>}
-          {error && <p role="alert">{error}</p>}
+          {operation === 'record' && status && <p role="status">{status}</p>}
+          {operation === 'record' && error && <p role="alert">{error}</p>}
         </section>
       </div>
-      <section className="drone-evidence" aria-labelledby="blackbox-timeline">
-        <h2 id="blackbox-timeline">Flight timeline</h2>
+      <section id="timeline" className="drone-evidence" aria-labelledby="blackbox-timeline">
+        <div className="section-title"><h2 id="blackbox-timeline">Flight timeline</h2><span>{result?.records.length ?? 0} signed events</span></div>
         {result ? <>
           <dl>
             <div><dt>Observer</dt><dd>{result.witness ? (result.witness.released ? 'Release observed' : 'No release observed') : 'Report missing'}</dd></div>
@@ -199,16 +205,20 @@ export default function DroneConsole() {
             <li key={label}><a href={url} target="_blank" rel="noreferrer">{label}</a></li>)}</ul>}
         </> : <p>Run a flight or verify a published bundle to see its timeline.</p>}
       </section>
-      <section className="drone-evidence" aria-labelledby="blackbox-import">
+      <section id="verify" className="drone-evidence" aria-labelledby="blackbox-import">
         <h2 id="blackbox-import">Verify a published flight</h2>
+        <p>Supply the flight packet, its proof, and the trusted deployment details to check the public receipts.</p>
         <form className="blackbox-import" onSubmit={verifyImport}>
           <label>Encrypted record<input name="packet" type="file" accept=".aegis" required /></label>
           <label>Verdict proof<input name="proof" type="file" accept=".json" required /></label>
           <label>Trusted deployment manifest<input name="deployment" type="file" accept=".json" required /></label>
-          <label>Decryption key<input value={key} onChange={event => setKey(event.target.value)} required autoComplete="off" /></label>
+          <label>Decryption key<input type="password" value={key} onChange={event => setKey(event.target.value)} required autoComplete="off" /></label>
           <button type="submit" disabled={busy}>Verify against testnets</button>
         </form>
+        {operation === 'verify' && status && <p role="status">{status} {imported && <a href="#timeline">View timeline ↑</a>}</p>}
+        {operation === 'verify' && error && <p role="alert">{error}</p>}
       </section>
+      </div>
     </main>
   );
 }
