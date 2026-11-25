@@ -172,6 +172,7 @@ export default function Dashboard() {
             {Object.entries(views).map(([id, label]) => (
               <li key={id}><a href={`#${id}`} aria-current={view === id ? 'page' : undefined}>{label}</a></li>
             ))}
+            <li><a href="/drone">Drone black box</a></li>
           </ul>
         </nav>
         <div className="actions">

@@ -1,0 +1,179 @@
+/* Hallmark v2.0.0 | shape: app screen | genre: modern-minimal | theme: Rim (night) | signature: simulated delivery-zone camera beside its release gate */
+/* Critique: the feed should dominate the console while the release control and mission status stay in one place. */
+:root {
+  --drone-paper: #151411;
+  --drone-surface: #1d1b16;
+  --drone-ink: #f3eee4;
+  --drone-muted: #bdb4a7;
+  --drone-rule: #464138;
+  --drone-control-edge: #837a6d;
+  --drone-accent: #ff995c;
+  --drone-accent-hover: #ffb188;
+  --drone-accent-pressed: #e68247;
+  --drone-accent-ink: #26160d;
+  --drone-focus: #a9d6f4;
+  --drone-danger: #ffbd9e;
+  --drone-font: "Manrope Variable", system-ui, sans-serif;
+  --drone-numeric: ui-monospace, monospace;
+  --space-xs: .5rem;
+  --space-sm: .75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+}
+
+html, body { overflow-x: clip; }
+body:has(.drone-console) { background: var(--drone-paper); }
+.drone-console {
+  width: calc(100% - var(--space-xl));
+  max-width: 1320px;
+  margin-inline: auto;
+  padding-bottom: var(--space-2xl);
+  color: var(--drone-ink);
+  font-family: var(--drone-font);
+}
+.drone-console :focus-visible { outline: 2px solid var(--drone-focus); outline-offset: 3px; }
+.drone-console p { color: var(--drone-muted); }
+.drone-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  min-height: 68px;
+  border-bottom: 1px solid var(--drone-rule);
+  color: var(--drone-muted);
+  font-size: .875rem;
+}
+.drone-brand { color: var(--drone-ink); font-weight: 750; }
+.drone-brand:hover { text-decoration: underline; }
+.drone-title { padding-block: var(--space-xl) var(--space-lg); }
+.drone-title h1 {
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  font-size: clamp(2rem, 5vw, 4rem);
+  line-height: 1.08;
+  font-weight: 520;
+  margin-bottom: var(--space-xs);
+}
+.drone-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 310px);
+  border: 1px solid var(--drone-rule);
+}
+.drone-feed { margin: 0; min-width: 0; background: var(--drone-surface); }
+.drone-feed canvas { display: block; width: 100%; height: auto; }
+.drone-feed figcaption {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border-top: 1px solid var(--drone-rule);
+  color: var(--drone-muted);
+  font-size: .875rem;
+}
+.drone-feed figcaption strong { color: var(--drone-ink); font-weight: 600; }
+.drone-controls {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xs);
+  border-left: 1px solid var(--drone-rule);
+  padding: var(--space-lg);
+}
+.drone-state {
+  min-height: 90px;
+  margin-bottom: var(--space-sm);
+  padding-bottom: var(--space-md);
+  border-bottom: 1px solid var(--drone-rule);
+}
+.drone-state span, .drone-controls label, .drone-evidence dt {
+  color: var(--drone-muted);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+.drone-state, .drone-evidence { font-variant-numeric: tabular-nums; }
+.drone-state h2, .drone-evidence h2 { overflow-wrap: break-word; min-width: 0; font-weight: 550; text-wrap: balance; }
+.drone-state h2 { font-size: 1.875rem; margin-top: var(--space-xs); font-variant-numeric: tabular-nums; }
+.drone-state p, .drone-controls [role="alert"] { color: var(--drone-danger); }
+.drone-controls button, .drone-controls select {
+  min-height: 44px;
+  min-width: 0;
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--drone-ink);
+  background: var(--drone-surface);
+  border: 1px solid var(--drone-rule);
+  border-radius: 0;
+}
+.drone-controls button:hover:not(:disabled), .drone-controls select:hover:not(:disabled) {
+  border-color: var(--drone-accent);
+}
+.drone-controls select:not(:hover) { border-color: var(--drone-control-edge); }
+.drone-controls button:active:not(:disabled) { color: var(--drone-accent); }
+.drone-controls .drone-primary:not(:disabled) {
+  color: var(--drone-accent-ink);
+  background: var(--drone-accent);
+  border-color: var(--drone-accent);
+  font-weight: 700;
+}
+.drone-controls .drone-primary:hover:not(:disabled) { background: var(--drone-accent-hover); }
+.drone-controls .drone-primary:active:not(:disabled) { background: var(--drone-accent-pressed); }
+.drone-controls button:disabled, .drone-controls select:disabled {
+  color: var(--drone-muted);
+  background: var(--drone-paper);
+  cursor: not-allowed;
+}
+.drone-controls button[aria-busy="true"] { cursor: progress; }
+.drone-evidence { padding-top: var(--space-lg); }
+.drone-evidence h2 { margin-bottom: var(--space-sm); }
+.drone-evidence dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.drone-evidence dl div { padding: var(--space-sm); border-top: 1px solid var(--drone-rule); }
+.drone-evidence .drone-hash { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.drone-evidence dd { margin-top: var(--space-xs); }
+.drone-evidence code, .drone-evidence time { font-family: var(--drone-numeric); }
+.drone-evidence ol { padding: 0; list-style: none; }
+.drone-evidence li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  border-top: 1px solid var(--drone-rule);
+  padding: var(--space-sm);
+}
+.drone-evidence time { color: var(--drone-muted); font-size: .875rem; }
+
+@media (max-width: 46rem) {
+  .drone-workbench { grid-template-columns: minmax(0, 1fr); }
+  .drone-controls { border-left: 0; border-top: 1px solid var(--drone-rule); }
+  .drone-evidence dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.blackbox-frame {
+  min-height: 20rem;
+  display: grid;
+  justify-items: center;
+  background: var(--drone-surface);
+}
+.blackbox-frame img { display: block; max-width: 100%; height: auto; }
+.blackbox-key { display: block; overflow-wrap: anywhere; font-family: var(--drone-numeric); }
+.blackbox-links a { text-decoration: underline; }
+.blackbox-import {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+.blackbox-import label { display: grid; gap: var(--space-xs); color: var(--drone-muted); }
+.blackbox-import input {
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-xs);
+  border: 1px solid var(--drone-control-edge);
+  background: var(--drone-surface);
+  color: var(--drone-ink);
+  font: inherit;
+}
+.blackbox-import button { justify-self: start; min-height: 44px; }
+@media (max-width: 46rem) {
+  .blackbox-import { grid-template-columns: minmax(0, 1fr); }
+}
