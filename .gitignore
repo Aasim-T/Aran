@@ -1,6 +1,6 @@
 cache/
 out/
-lib/
+/lib/
 .env
 __pycache__/
 deployment.json
@@ -8,3 +8,11 @@ deployment.tmp
 /frontend/node_modules/
 /frontend/.next/
 /.npm-cache/
+
+# Drone black-box local deployments and encrypted run data
+/frontend/blackbox-deployment.json
+/frontend/blackbox-deployment.json.pending
+/frontend/blackbox-runs/
+
+/frontend/.venv/
+/frontend/efficientdet_lite0.tflite
