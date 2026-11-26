@@ -13,7 +13,7 @@ npm run setup:vision
 npm run dev
 ```
 
-Open `http://127.0.0.1:3000/`. Run the clear, occupied, and missing-observer scenarios. The Python worker runs EfficientDet-Lite0 on the exact PNG displayed in the console. The occupied image includes a public-domain NASA photograph composited into the simulated camera view. These fixtures demonstrate inference and are unsuitable for assessing accuracy in flight.
+Open `http://127.0.0.1:3000/`. Run the autonomous delivery mission. The simulated drone takes off from base, places a parcel at the destination pad, and returns to base. The Python worker runs EfficientDet-Lite0 on the exact PNG displayed in the console. The console shows a staged approach snapshot after the mission returns to base. Detection boxes appear over the displayed PNG as a separate UI layer. These fixtures demonstrate inference and are unsuitable for assessing accuracy in flight.
 
 The local console signs the five flight records with a browser-local demo wallet, encrypts the packet, and verifies it against local checkpoints. **Test one-byte tampering** changes a copy and checks it against the original seal. The on-chain verifier accepts the four-part handoff described below.
 
@@ -49,4 +49,4 @@ To verify in the browser, supply `flight.aegis`, the completed `proof.json`, the
 - From the repo root, run `forge test -vv`. From `frontend`, run `node --test lib/blackbox/evidence.test.mjs` and `npm run build`.
 - Use the case ID and linked Base, Unichain, and Lasna receipts in the submission. Measure observed latency and check callback debt during the live run. A pending callback can be retried with the Lasna deployer through `FlightJudge.retryVerdict(bytes32)` after resolving its funding issue.
 - Signed records establish provenance and consistency with the seal. A witness receipt attests that a copy was checked when signed. Ongoing availability depends on evidence custodians retaining the encrypted copy and the investigator obtaining the key. The contract verdict applies only to the stated rule.
-- Architecture reference: [SkyProof](https://github.com/mithileshofficial06/skyproof). Occupied test frame source: [NASA Eileen Collins photograph via scikit-image](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut).
+- Architecture reference: [SkyProof](https://github.com/mithileshofficial06/skyproof).

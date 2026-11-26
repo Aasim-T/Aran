@@ -131,6 +131,12 @@ input::file-selector-button { color: var(--ink); background: var(--grid); border
   width: 620px;
   height: 440px;
   transform: translate(-50%, -50%) rotateX(62deg);
+  transform-style: preserve-3d;
+}
+.flight-ground::before {
+  content: "";
+  position: absolute;
+  inset: 0;
   background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
   background-size: 32px 32px;
   mask-image: radial-gradient(ellipse, var(--ink) 20%, transparent 72%);
@@ -227,27 +233,24 @@ input::file-selector-button { color: var(--ink); background: var(--grid); border
 .flight-stage[data-run="true"] .flight-attitude { animation: flight-attitude var(--flight-time) ease-in-out both; }
 .flight-stage[data-run="true"] .flight-shadow { animation: flight-shadow var(--flight-time) ease-in-out both; }
 .flight-stage[data-run="true"] .flight-motor i {
-  animation: flight-rotor 200ms linear 37, rotor-visibility var(--flight-time) linear both;
+  animation: flight-rotor 200ms linear 59, rotor-visibility var(--flight-time) linear both;
 }
 @keyframes flight-position {
-  0%, 8% { transform: translate3d(calc(-1 * min(124px, 25cqi)), 0, 0); }
-  100% { transform: translate3d(min(124px, 25cqi), 0, 0); }
-  26% { transform: translate3d(calc(-1 * min(100px, 22cqi)), -94px, 0); }
-  45% { transform: translate3d(-34px, -100px, 10px); }
-  64% { transform: translate3d(36px, -108px, -36px); }
-  81% { transform: translate3d(min(124px, 25cqi), -54px, 0); }
+  0%, 100% { transform: translate3d(calc(-1 * min(124px, 25cqi)), 0, 0); }
+  17%, 89% { transform: translate3d(calc(-1 * min(124px, 25cqi)), -92px, 0); }
+  35%, 65% { transform: translate3d(min(124px, 25cqi), -92px, 0); }
+  46%, 54% { transform: translate3d(min(124px, 25cqi), 0, 0); }
 }
 @keyframes flight-attitude {
-  0%, 26%, 81%, 100% { transform: rotateX(58deg) rotateY(0) rotateZ(-22deg); }
-  42% { transform: rotateX(58deg) rotateY(35deg) rotateZ(-22deg); }
-  53% { transform: rotateX(58deg) rotateY(-26deg) rotateZ(-22deg); }
-  65% { transform: rotateX(82deg) rotateY(0) rotateZ(-22deg); }
+  0%, 17%, 46%, 54%, 65%, 89%, 100% { transform: rotateX(58deg) rotateY(0) rotateZ(-22deg); }
+  27% { transform: rotateX(78deg) rotateY(25deg) rotateZ(-22deg); }
+  76% { transform: rotateX(40deg) rotateY(-25deg) rotateZ(-22deg); }
 }
 @keyframes flight-shadow {
-  0%, 8% { transform: translate(-50%, -50%); opacity: .65; }
-  100% { transform: translate(calc(-50% + 2 * min(124px, 25cqi)), -50%); opacity: .65; }
-  45% { transform: translate(calc(-50% + min(84px, 20cqi)), -50%) scale(.72); opacity: .34; }
-  65% { transform: translate(calc(-50% + min(160px, 34cqi)), -86%) scale(.64); opacity: .28; }
+  0%, 100% { transform: translate(-50%, -50%); opacity: .65; }
+  46%, 54% { transform: translate(calc(-50% + 2 * min(124px, 25cqi)), -50%); opacity: .65; }
+  35%, 65% { transform: translate(calc(-50% + 2 * min(124px, 25cqi)), -50%) scale(.72); opacity: .34; }
+  17%, 89% { transform: translate(-50%, -50%) scale(.72); opacity: .34; }
 }
 @keyframes flight-rotor { to { transform: rotate(1turn); } }
 @keyframes rotor-visibility {
@@ -256,6 +259,29 @@ input::file-selector-button { color: var(--ink); background: var(--grid); border
 }
 @media (prefers-reduced-motion: reduce) {
   .flight-stage[data-run="true"] * { animation: none !important; }
-  .flight-stage[data-landed="true"] .flight-motion { transform: translateX(min(124px, 25cqi)); }
-  .flight-stage[data-landed="true"] .flight-shadow { left: calc(50% + min(124px, 25cqi)); }
 }
+
+.flight-parcel {
+  width: 25px;
+  height: 21px;
+  border: 2px solid var(--warning);
+  background: linear-gradient(90deg, var(--control) 42%, var(--warning) 42% 58%, var(--control) 58%);
+}
+.flight-parcel-carried { left: 65px; top: 57px; transform: translateZ(-16px); }
+.flight-parcel-delivered {
+  position: absolute;
+  inset: calc(50% + 23px) auto auto calc(50% + min(124px, 25cqi) - 13px);
+  opacity: 0;
+}
+.flight-stage[data-run="true"] .flight-parcel-delivered { animation: parcel-placement var(--flight-time) step-end both; }
+.flight-stage[data-run="true"] .flight-parcel-carried { animation: parcel-release var(--flight-time) step-end both; }
+@keyframes parcel-release { 0% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes parcel-placement { 0% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .flight-stage[data-landed="true"] .flight-parcel-carried { opacity: 0; }
+  .flight-stage[data-landed="true"] .flight-parcel-delivered { opacity: 1; }
+}
+.camera-standby { color: var(--muted); padding: 24px 20px; }
+.camera-image { position: relative; overflow: clip; }
+.camera-detection { position: absolute; border: 2px solid var(--signal); pointer-events: none; }
+.camera-detection span { position: absolute; inset: 0 auto auto 0; padding: 2px 4px; white-space: nowrap; background: var(--signal); color: var(--on-signal); font-size: .75rem; font-weight: 700; }

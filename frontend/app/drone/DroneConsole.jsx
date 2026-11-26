@@ -8,11 +8,6 @@ import {
 } from '../../lib/blackbox/evidence.mjs';
 import { verifyPublishedFlight } from '../../lib/blackbox/chain.mjs';
 
-const scenarios = {
-  clear: { label: 'Clear zone release', image: 'clear', landing: 'Delivery pad' },
-  occupied: { label: 'Person in drop zone', image: 'occupied', landing: 'Alternate pad' },
-  missing: { label: 'Missing observer report', image: 'occupied', landing: 'Inspection pad' },
-};
 const followUp = {
   1: 'Flag the incident and preserve the evidence. For the next simulated run, hold the package while the zone is occupied.',
   2: 'Close the case under this rule and retain the verified record.',
@@ -29,13 +24,13 @@ function download(filename, blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function localFlight(scenario) {
+async function localFlight() {
   const recorder = Wallet.createRandom();
   const flightId = hexlify(randomBytes(32));
   const records = [];
-  await addRecord(records, recorder, flightId, 'Flight started', scenario);
+  await addRecord(records, recorder, flightId, 'Flight started', 'Autonomous parcel delivery');
   await addRecord(records, recorder, flightId, 'Drop intended', true);
-  const image = await fetch(`/blackbox/${scenarios[scenario].image}.png`);
+  const image = await fetch('/blackbox/clear.png');
   if (!image.ok) throw new Error('The simulated camera frame could not load.');
   const bytes = new Uint8Array(await image.arrayBuffer());
   const frame = await sha256(bytes);
@@ -50,7 +45,7 @@ async function localFlight(scenario) {
   const vision = await inference.json();
   if (!inference.ok) throw new Error(vision.error);
   if (vision.frame !== frame) throw new Error('Vision used a different frame.');
-  const witness = scenario === 'missing' ? null : { frame, bundle: encrypted.packetHash, released: true };
+  const witness = { frame, bundle: encrypted.packetHash, released: true };
   const anchor = { flightId, recorder: recorder.address, frame, head, bundle: encrypted.packetHash, checkpoints: [
     { count: 3, previous: ZeroHash, head: checkpoint }, { count: records.length, previous: checkpoint, head },
   ] };
@@ -59,7 +54,6 @@ async function localFlight(scenario) {
 }
 
 export default function DroneConsole() {
-  const [scenario, setScenario] = useState('clear');
   const [flight, setFlight] = useState(null);
   const [imported, setImported] = useState(null);
   const [key, setKey] = useState('');
@@ -71,6 +65,8 @@ export default function DroneConsole() {
   const [flightRun, setFlightRun] = useState(0);
   const [landed, setLanded] = useState(false);
   const result = imported ?? flight;
+  const detections = Array.isArray(result?.vision?.detections) ? result.vision.detections : [];
+  const showFrame = landed || Boolean(imported);
 
   async function run() {
     setOperation('record');
@@ -89,7 +85,7 @@ export default function DroneConsole() {
       }
       setLanded(true);
       setStatus('Flight landed. Checking camera evidence…');
-      const created = await localFlight(scenario);
+      const created = await localFlight();
       await verifyPacket(created.packet, created.key, created.anchor);
       setFlight(created);
       setStatus('Local evidence and signatures verified against the simulator checkpoint.');
@@ -161,44 +157,41 @@ export default function DroneConsole() {
       </div>
       <div className="drone-workbench">
         <div className="flight-views">
-          <FlightScene run={flightRun} landed={landed} landing={scenarios[scenario].landing} />
+          <FlightScene run={flightRun} landed={landed} />
         <figure className="drone-feed">
-          <div className="feed-heading"><h2>Camera evidence</h2><span>{imported ? 'Imported PNG' : 'Simulator frame'}</span></div>
+          <div className="feed-heading"><h2>Camera evidence</h2><span>{imported ? 'Imported PNG' : 'Destination snapshot'}</span></div>
+          {!showFrame ? <p className="camera-standby">The destination snapshot appears after the mission returns to base.</p> : <>
           <div className="blackbox-frame">
             <div className="frame-mount">
               <div aria-hidden="true" className="frame-scale"><span>0</span><span>256</span><span>512 px</span></div>
-            <img src={frameUrl || `/blackbox/${scenarios[scenario].image}.png`}
-              alt={imported ? 'Verified camera frame from the imported packet' : `Simulated camera frame for ${scenarios[scenario].label}`} width={512} height={512} />
+            <div className="camera-image">
+            <img src={frameUrl || '/blackbox/clear.png'}
+              alt={imported ? 'Verified camera frame from the imported packet' : 'Simulated view on approach to the delivery pad'} width={512} height={512} />
+            {detections.map((detection, index) => {
+              const { box, score } = detection ?? {};
+              if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite) || !Number.isFinite(score)) return null;
+              const [x, y, width, height] = box.map(value => 100 * value / 512 + '%');
+              return <div className="camera-detection" key={index} style={{ left: x, top: y, width, height }}>
+                <span>Person {Math.round(score * 100)}%</span>
+              </div>;
+            })}
+            </div>
             </div>
           </div>
-          <figcaption><span>Frame source</span><strong>{imported ? 'Verified packet' : scenarios[scenario].label}</strong><small>PNG</small></figcaption>
+          <figcaption><span>Frame source</span><strong>{imported ? 'Verified packet' : 'Delivery pad approach'}</strong><small>PNG</small></figcaption>
+          </>}
         </figure>
         </div>
         <section className="drone-controls" aria-label="Recorder controls">
           <h2>Flight setup</h2>
-          <label htmlFor="drone-scene">Simulator scenario</label>
-          <select id="drone-scene" value={scenario} disabled={busy}
-            onChange={event => {
-              setFlight(null);
-              setImported(null);
-              setError('');
-              setStatus('');
-              if (frameUrl) URL.revokeObjectURL(frameUrl);
-              setFrameUrl('');
-              setFlightRun(0);
-              setLanded(false);
-              setScenario(event.target.value);
-            }}>
-            {Object.entries(scenarios).map(([value, detail]) =>
-              <option key={value} value={value}>{detail.label}</option>)}
-          </select>
+          <p>Launch from pad A, deliver the parcel at pad B, and return to pad A.</p>
           <button className="drone-primary" type="button" onClick={run} disabled={busy} aria-busy={busy}>
-            {busy && operation === 'record' ? 'Recording flight…' : 'Run simulated flight'}
+            {busy && operation === 'record' ? 'Recording flight…' : 'Run delivery mission'}
           </button>
           <div className="drone-state" data-outcome={result?.outcome} aria-live="polite">
             <span>{imported ? 'Published verdict' : 'Local verdict'}</span>
             <h3>{result ? outcomes[result.outcome] : 'Awaiting evidence'}</h3>
-            <p>{result ? reasons[result.reason] : 'Run a scenario to check the release against the camera and observer reports.'}</p>
+            <p>{result ? reasons[result.reason] : 'Run a delivery to check the release against the camera and observer reports.'}</p>
             {result && <p><strong>Next action</strong><br />{followUp[result.outcome]}</p>}
           </div>
           {flight && !imported && <>
