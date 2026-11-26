@@ -9,11 +9,7 @@ Install Python 3.11 or 3.12, Node 22+, and the frontend dependencies. From the r
 ```powershell
 Set-Location frontend
 npm ci
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r scripts/requirements-blackbox.txt
-curl.exe -fL https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite -o efficientdet_lite0.tflite
-$env:AEGIS_PYTHON = (Resolve-Path .venv/Scripts/python.exe).Path
-$env:AEGIS_VISION_MODEL = (Resolve-Path efficientdet_lite0.tflite).Path
+npm run setup:vision
 npm run dev
 ```
 

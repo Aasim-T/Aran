@@ -9,9 +9,14 @@ import {
 import { verifyPublishedFlight } from '../../lib/blackbox/chain.mjs';
 
 const scenarios = {
-  clear: { label: 'Clear zone release', image: 'clear' },
-  occupied: { label: 'Person in drop zone', image: 'occupied' },
-  missing: { label: 'Missing observer report', image: 'occupied' },
+  clear: { label: 'Clear zone release', image: 'clear', landing: 'Delivery pad' },
+  occupied: { label: 'Person in drop zone', image: 'occupied', landing: 'Alternate pad' },
+  missing: { label: 'Missing observer report', image: 'occupied', landing: 'Inspection pad' },
+};
+const followUp = {
+  1: 'Flag the incident and preserve the evidence. For the next simulated run, hold the package while the zone is occupied.',
+  2: 'Close the case under this rule and retain the verified record.',
+  3: 'Send the case for manual review. Request any missing reports before drawing a conclusion.',
 };
 const findings = ['', 'Person in zone', 'No person detected', 'Uncertain'];
 
@@ -156,7 +161,7 @@ export default function DroneConsole() {
       </div>
       <div className="drone-workbench">
         <div className="flight-views">
-          <FlightScene run={flightRun} landed={landed} />
+          <FlightScene run={flightRun} landed={landed} landing={scenarios[scenario].landing} />
         <figure className="drone-feed">
           <div className="feed-heading"><h2>Camera evidence</h2><span>{imported ? 'Imported PNG' : 'Simulator frame'}</span></div>
           <div className="blackbox-frame">
@@ -194,6 +199,7 @@ export default function DroneConsole() {
             <span>{imported ? 'Published verdict' : 'Local verdict'}</span>
             <h3>{result ? outcomes[result.outcome] : 'Awaiting evidence'}</h3>
             <p>{result ? reasons[result.reason] : 'Run a scenario to check the release against the camera and observer reports.'}</p>
+            {result && <p><strong>Next action</strong><br />{followUp[result.outcome]}</p>}
           </div>
           {flight && !imported && <>
             <button type="button" onClick={checkTamper} disabled={busy}>Test one-byte tampering</button>

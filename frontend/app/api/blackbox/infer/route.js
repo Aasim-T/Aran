@@ -1,12 +1,13 @@
-import { infer } from '../../../../lib/blackbox/infer.mjs';
+import { existsSync } from 'node:fs';
+import { infer, localPython, modelPath } from '../../../../lib/blackbox/infer.mjs';
 
 export const runtime = 'nodejs';
 const maxBytes = 1_048_576;
 let running = false;
 
 export async function POST(request) {
-  if (!process.env.AEGIS_VISION_MODEL) {
-    return Response.json({ error: 'The local vision worker is not configured.' }, { status: 503 });
+  if (!existsSync(modelPath()) || (!process.env.AEGIS_PYTHON && !existsSync(localPython()))) {
+    return Response.json({ error: 'Vision setup is missing. Run npm run setup:vision from the frontend folder.' }, { status: 503 });
   }
   if (request.headers.get('content-type') !== 'image/png') {
     return Response.json({ error: 'Send a PNG frame.' }, { status: 415 });

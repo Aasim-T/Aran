@@ -121,6 +121,7 @@ input::file-selector-button { color: var(--ink); background: var(--grid); border
   height: clamp(248px, 30vw, 380px);
   overflow: clip;
   perspective: 680px;
+  container-type: inline-size;
   background: radial-gradient(ellipse at 50% 70%, var(--grid), var(--glass) 72%);
 }
 .flight-ground {
@@ -143,15 +144,18 @@ input::file-selector-button { color: var(--ink); background: var(--grid); border
 .flight-pad {
   display: grid;
   place-items: center;
-  width: 152px;
-  height: 124px;
+  width: 104px;
+  height: 100px;
   border: 2px solid var(--signal);
   border-radius: 14px;
   color: var(--signal);
   background: var(--surface);
   font: 700 48px var(--mono);
 }
+.flight-pad-start { left: calc(50% - min(124px, 25cqi)); }
+.flight-pad-end { left: calc(50% + min(124px, 25cqi)); }
 .flight-shadow {
+  left: calc(50% - min(124px, 25cqi));
   width: 124px;
   height: 70px;
   border-radius: 50%;
@@ -164,7 +168,7 @@ input::file-selector-button { color: var(--ink); background: var(--grid); border
   height: 112px;
   transform-style: preserve-3d;
 }
-.flight-motion { left: calc(50% - 78px); top: calc(73% - 83px); }
+.flight-motion { left: calc(50% - 78px); top: calc(73% - 83px); transform: translateX(calc(-1 * min(124px, 25cqi))); }
 .flight-attitude { transform: rotateX(58deg) rotateZ(-22deg); }
 .flight-attitude > div { position: absolute; }
 .flight-body {
@@ -226,11 +230,12 @@ input::file-selector-button { color: var(--ink); background: var(--grid); border
   animation: flight-rotor 200ms linear 37, rotor-visibility var(--flight-time) linear both;
 }
 @keyframes flight-position {
-  0%, 8%, 100% { transform: translate3d(0, 0, 0); }
-  26% { transform: translate3d(0, -100px, 16px); }
-  45% { transform: translate3d(46px, -106px, 24px); }
-  64% { transform: translate3d(-24px, -118px, -60px); }
-  81% { transform: translate3d(0, -54px, 0); }
+  0%, 8% { transform: translate3d(calc(-1 * min(124px, 25cqi)), 0, 0); }
+  100% { transform: translate3d(min(124px, 25cqi), 0, 0); }
+  26% { transform: translate3d(calc(-1 * min(100px, 22cqi)), -94px, 0); }
+  45% { transform: translate3d(-34px, -100px, 10px); }
+  64% { transform: translate3d(36px, -108px, -36px); }
+  81% { transform: translate3d(min(124px, 25cqi), -54px, 0); }
 }
 @keyframes flight-attitude {
   0%, 26%, 81%, 100% { transform: rotateX(58deg) rotateY(0) rotateZ(-22deg); }
@@ -239,9 +244,10 @@ input::file-selector-button { color: var(--ink); background: var(--grid); border
   65% { transform: rotateX(82deg) rotateY(0) rotateZ(-22deg); }
 }
 @keyframes flight-shadow {
-  0%, 8%, 100% { transform: translate(-50%, -50%); opacity: .65; }
-  45% { transform: translate(-26%, -50%) scale(.72); opacity: .34; }
-  65% { transform: translate(-62%, -86%) scale(.64); opacity: .28; }
+  0%, 8% { transform: translate(-50%, -50%); opacity: .65; }
+  100% { transform: translate(calc(-50% + 2 * min(124px, 25cqi)), -50%); opacity: .65; }
+  45% { transform: translate(calc(-50% + min(84px, 20cqi)), -50%) scale(.72); opacity: .34; }
+  65% { transform: translate(calc(-50% + min(160px, 34cqi)), -86%) scale(.64); opacity: .28; }
 }
 @keyframes flight-rotor { to { transform: rotate(1turn); } }
 @keyframes rotor-visibility {
@@ -250,4 +256,6 @@ input::file-selector-button { color: var(--ink); background: var(--grid); border
 }
 @media (prefers-reduced-motion: reduce) {
   .flight-stage[data-run="true"] * { animation: none !important; }
+  .flight-stage[data-landed="true"] .flight-motion { transform: translateX(min(124px, 25cqi)); }
+  .flight-stage[data-landed="true"] .flight-shadow { left: calc(50% + min(124px, 25cqi)); }
 }
