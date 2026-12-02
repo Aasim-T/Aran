@@ -19,7 +19,7 @@ export const releasePolicyAbi = [
 export function releaseDisposition(authorization, time, controlledFixture = false) {
   const {status, expiresAt} = authorization;
   const expired = status === 'allowed' && (!Number.isSafeInteger(expiresAt) || time >= expiresAt);
-  const executed = status === 'allowed' && !expired;
+  const executed = status === 'allowed' && !expired && !controlledFixture;
   const violation = controlledFixture && status === 'denied';
   return {status: expired ? 'expired' : status, executed, reported: executed || violation, violation};
 }

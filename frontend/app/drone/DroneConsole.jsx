@@ -121,7 +121,7 @@ export default function DroneConsole() {
   const [frameUrl, setFrameUrl] = useState('');
   const [flightRun, setFlightRun] = useState(0);
   const [landed, setLanded] = useState(false);
-  const [scenario, setScenario] = useState('recorder');
+  const [scenario, setScenario] = useState('clear');
   const [gated, setGated] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [decision, setDecision] = useState(null);
@@ -273,11 +273,11 @@ export default function DroneConsole() {
           <h2>Flight setup</h2>
           <p>Launch from pad A, approach pad B, then return to base.</p>
           <label>Mission scenario <select value={scenario} disabled={busy} onChange={event => setScenario(event.target.value)}>
-            <option value="recorder">Local black box</option>
+            <option value="recorder">Legacy black-box replay</option>
             {Object.entries(scenarios).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>
           <button className="drone-primary" type="button" onClick={run} disabled={busy} aria-busy={busy}>
-            {busy && operation === 'record' ? 'Recording flight…' : 'Run delivery mission'}
+            {busy && operation === 'record' ? 'Recording flight…' : scenario === 'recorder' ? 'Replay recorded delivery' : 'Run delivery mission'}
           </button>
           {gated && !imported ? <div className="drone-state" data-outcome={decision?.executed ? 2 : decision ? 3 : undefined} aria-live="polite">
             <span>Release authorization</span>
@@ -286,7 +286,7 @@ export default function DroneConsole() {
             {decision?.violation && <p><strong>Possible policy violation.</strong> The controlled test report says the parcel
               was released despite a confirmed denial. The simulator kept the parcel aboard.</p>}
           </div> : <div className="drone-state" data-outcome={result?.outcome} aria-live="polite">
-            <span>{imported ? 'Published verdict' : 'Local verdict'}</span>
+            <span>{imported ? 'Published verdict' : 'Local replay verdict'}</span>
             <h3>{result ? outcomes[result.outcome] : 'Awaiting evidence'}</h3>
             <p>{result ? reasons[result.reason] : 'Run a delivery to check the release against the camera and observer reports.'}</p>
             {result && <p><strong>Next action</strong><br />{followUp[result.outcome]}</p>}

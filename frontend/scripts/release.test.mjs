@@ -15,4 +15,7 @@ test('a controlled false release report flags a discrepancy without executing a 
     status: 'denied', executed: false, reported: true, violation: true,
   });
   assert.equal(releaseDisposition({status: 'unavailable'}, 10, true).violation, false);
+  assert.deepEqual(releaseDisposition({status: 'allowed', expiresAt: 20}, 10, true), {
+    status: 'allowed', executed: false, reported: false, violation: false,
+  });
 });
