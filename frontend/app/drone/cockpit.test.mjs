@@ -22,3 +22,10 @@ test('wait and release visibility remain tied to the simulator decision', () => 
   assert.match(css, /\[data-waiting="true"\][\s\S]*?animation-play-state: paused/);
   for (const status of ['false', 'true']) assert.ok(css.includes('[data-released="' + status + '"]'));
 });
+
+test('mission setup distinguishes the recipient from someone inside Pad B', () => {
+  assert.ok(cockpit.includes('Drop zone clear'));
+  assert.ok(cockpit.includes('Someone inside the drop zone'));
+  assert.ok(cockpit.includes('The recipient waits outside marked Pad B and collects the parcel after the drone leaves.'));
+  assert.ok(cockpit.includes('The drop is blocked, not the recipient.'));
+});

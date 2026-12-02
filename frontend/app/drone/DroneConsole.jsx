@@ -20,8 +20,8 @@ const followUp = {
   3: 'Send the case for manual review. Request any missing reports before drawing a conclusion.',
 };
 const scenarios = {
-  clear: 'Clear drop zone',
-  occupied: 'Occupied drop zone',
+  clear: 'Drop zone clear',
+  occupied: 'Someone inside the drop zone',
 };
 const authorizationLabels = {
   allowed: 'Allowed on Base Sepolia',
@@ -336,6 +336,7 @@ export default function DroneConsole() {
                     ))}
                   </div>
                 </fieldset>
+                <p className="rail-copy">The recipient waits outside marked Pad B and collects the parcel after the drone leaves. Someone inside Pad B prevents release. The drop is blocked, not the recipient.</p>
                 <button className="btn-primary launch-btn" type="button" onClick={() => {
                   recordedScenario.current = scenarioLabel;
                   run();
