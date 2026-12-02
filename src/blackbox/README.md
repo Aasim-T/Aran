@@ -13,9 +13,29 @@ npm run setup:vision
 npm run dev
 ```
 
-Open `http://127.0.0.1:3000/`. Run the autonomous delivery mission. The simulated drone takes off from base, places a parcel at the destination pad, and returns to base. The Python worker runs EfficientDet-Lite0 on the exact PNG displayed in the console. The console shows a staged approach snapshot after the mission returns to base. Detection boxes appear over the displayed PNG as a separate UI layer. These fixtures demonstrate inference and are unsuitable for assessing accuracy in flight.
+Open `http://127.0.0.1:3000/`. Choose **Legacy black-box replay** to reenact a recorded delivery. The simulated drone takes off from base, places a parcel at the destination pad, and returns to base. The Python worker runs EfficientDet-Lite0 on the exact PNG displayed in the console. The console shows a staged approach snapshot after the mission returns to base. Detection boxes appear over the displayed PNG as a separate UI layer. These fixtures demonstrate inference and are unsuitable for assessing accuracy in flight.
 
 The local console signs the five flight records with a browser-local demo wallet, encrypts the packet, and verifies it against local checkpoints. **Test one-byte tampering** changes a copy and checks it against the original seal. The on-chain verifier accepts the four-part handoff described below.
+
+## Live release authorization
+
+The gated console pauses the simulation at pad B. It registers a request and the staged frame hash on Base Sepolia. The model submits a report for that request, then the console waits for matching Lasna and Base callback receipts. Only an unexpired allowance permits a parcel drop. Unavailable or expired requests keep the parcel aboard. The controlled incident scenario reports a release after a confirmed denial for demonstration. Its animation always keeps the parcel aboard.
+
+The existing incident manifest supplies the recorder and model addresses. Fund both role wallets with Base Sepolia test ETH. Use the existing testnet wallet directory or provide the corresponding `ARAN_RECORDER_KEYSTORE`, `ARAN_RECORDER_PASSWORD_FILE`, `ARAN_MODEL_KEYSTORE`, and `ARAN_MODEL_PASSWORD_FILE` paths. For a fresh deployment, run `forge build` from the repository root and then run the following from `frontend`. The broadcast step needs a funded project deployer on Base Sepolia and Lasna. Skip deployment if you have a trusted `release-deployment.json`.
+
+```powershell
+node scripts/deploy-release.mjs --check
+node scripts/deploy-release.mjs --broadcast
+```
+
+In the same frontend directory, enable transaction submission for the local demo:
+
+```powershell
+$env:ARAN_ENABLE_RELEASE = '1'
+npm run dev
+```
+
+At `http://127.0.0.1:3000/drone`, choose **Clear drop zone** or **Occupied drop zone** and click **Run delivery mission**. The endpoint works only with the opt-in flag and a same-origin loopback request. The hosted app should run with the flag disabled. Contract authorization receipts are public. The gated run's signed timeline is exported as a local packet and includes the receipt links. The existing published-flight import form verifies incident bundles from the original on-chain recorder.
 
 ## Testnet deployment
 

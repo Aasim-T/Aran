@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { Contract, JsonRpcProvider, Wallet, getAddress } from 'ethers';
+import { Contract, FetchRequest, JsonRpcProvider, Wallet, getAddress } from 'ethers';
 import { bytesOf, sha256 } from './evidence.mjs';
 import { infer } from './infer.mjs';
 import { logsFor, networks } from './chain.mjs';
@@ -18,8 +18,14 @@ export async function releaseSigner(role, provider) {
 }
 
 export async function releaseProviders(operation) {
-  const base = new JsonRpcProvider(process.env.BASE_RPC_URL || networks.base.rpc, undefined, {batchMaxCount: 1});
-  const lasna = new JsonRpcProvider(process.env.LASNA_RPC_URL || networks.lasna.rpc, undefined, {batchMaxCount: 1});
+  const provider = (url) => {
+    const request = new FetchRequest(url);
+    request.timeout = 10000;
+    request.setThrottleParams({maxAttempts: 2});
+    return new JsonRpcProvider(request, undefined, {batchMaxCount: 1});
+  };
+  const base = provider(process.env.BASE_RPC_URL || networks.base.rpc);
+  const lasna = provider(process.env.LASNA_RPC_URL || networks.lasna.rpc);
   try {
     const [b, l] = await Promise.all([base.getNetwork(), lasna.getNetwork()]);
     if (b.chainId !== 84532n || l.chainId !== 5318007n) throw new Error('Release requires Base Sepolia and Reactive Lasna');
@@ -68,7 +74,7 @@ export async function runRelease(requestId, scene, expectedFrame) {
     if (Number(await gate.status(requestId)) === 4) return {requestId, status: 'expired', expiresAt, links, vision};
     const attestation = await confirmation(gate.connect(model).attest(requestId, frame, vision.model, result, vision.finding));
     links.push(['Vision attestation', networks.base.explorer + attestation.hash]);
-    const deadline = Date.now() + 95000;
+    const deadline = expiresAt * 1000 + 5000;
     while (Date.now() < deadline) {
       const state = Number(await gate.status(requestId));
       if (state === 4) return {requestId, status: 'expired', expiresAt, links, vision};
