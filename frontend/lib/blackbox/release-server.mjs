@@ -5,6 +5,7 @@ import { Contract, FetchRequest, JsonRpcProvider, Wallet, getAddress } from 'eth
 import { bytesOf, sha256 } from './evidence.mjs';
 import { infer } from './infer.mjs';
 import { logsFor, networks } from './chain.mjs';
+import { confirmedLogReceipt } from './takeoff.mjs';
 import { releaseGateAbi, releasePolicyAbi } from './release.mjs';
 
 export async function releaseSigner(role, provider) {
@@ -88,9 +89,19 @@ export async function runRelease(requestId, scene, expectedFrame) {
         const evaluated = evaluations.find(matching);
         const callback = callbacks.find(matching);
         if (evaluated && callback) {
-          links.push(['Lasna evaluation', networks.lasna.explorer + evaluated.transactionHash],
-            ['Base authorization', networks.base.explorer + callback.transactionHash]);
-          return {requestId, status: allowed ? 'allowed' : 'denied', expiresAt, links, vision};
+          const [evaluation, resolution] = await Promise.all([
+            confirmedLogReceipt(lasna, evaluated),
+            confirmedLogReceipt(base, callback),
+          ]);
+          links.push(['Lasna evaluation', networks.lasna.explorer + evaluation.hash],
+            ['Base authorization', networks.base.explorer + resolution.hash]);
+          const receipts = [
+            {role: 'request', chainId: Number(networks.base.id), hash: request.hash},
+            {role: 'attestation', chainId: Number(networks.base.id), hash: attestation.hash},
+            {role: 'evaluation', chainId: Number(networks.lasna.id), hash: evaluation.hash},
+            {role: 'callback', chainId: Number(networks.base.id), hash: resolution.hash},
+          ];
+          return {requestId, status: allowed ? 'allowed' : 'denied', expiresAt, links, vision, receipts};
         }
       }
       await sleep(1500);
