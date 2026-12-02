@@ -6,7 +6,7 @@ const maxBytes = 1_048_576;
 let running = false;
 
 export async function POST(request) {
-  if (!existsSync(modelPath()) || (!process.env.AEGIS_PYTHON && !existsSync(localPython()))) {
+  if (!existsSync(modelPath()) || (!process.env.ARAN_PYTHON && !existsSync(localPython()))) {
     return Response.json({ error: 'Vision setup is missing. Run npm run setup:vision from the frontend folder.' }, { status: 503 });
   }
   if (request.headers.get('content-type') !== 'image/png') {

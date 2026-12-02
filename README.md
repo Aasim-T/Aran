@@ -1,6 +1,6 @@
-# AEGIS · Drone black box
+# Aran · Drone black box
 
-AEGIS reconstructs a simulated delivery from signed flight records, a camera frame, and an observer report. It checks one rule: was a package released while a person was detected in the drop zone?
+Aran reconstructs a simulated delivery from signed flight records, a camera frame, and an observer report. It checks one rule: was a package released while a person was detected in the drop zone?
 
 ## Run the recorder
 

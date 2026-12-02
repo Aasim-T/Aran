@@ -19,7 +19,7 @@ MAX_FRAME_BYTES = 1_048_576
 
 
 def main():
-    model_path = pathlib.Path(os.environ["AEGIS_VISION_MODEL"])
+    model_path = pathlib.Path(os.environ["ARAN_VISION_MODEL"])
     model = model_path.read_bytes()
     if hashlib.sha256(model).hexdigest() != MODEL_SHA256:
         raise ValueError("Vision model does not match the pinned weights")

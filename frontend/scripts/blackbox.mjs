@@ -6,7 +6,7 @@ import { actionId, addRecord, bytesOf, encryptFlight, flightDocument, sha256, ve
 import { connect, judgeAbi, logsFor, networks, readFlightAnchor, verdictDigest, verifyPublishedFlight } from '../lib/blackbox/chain.mjs';
 import { infer } from '../lib/blackbox/infer.mjs';
 
-const manifestPath = resolve(process.env.AEGIS_DEPLOYMENT || 'blackbox-deployment.json');
+const manifestPath = resolve(process.env.ARAN_DEPLOYMENT || 'blackbox-deployment.json');
 const stagedPath = manifestPath + '.pending';
 const urls = { base: process.env.BASE_RPC_URL, unichain: process.env.UNICHAIN_RPC_URL, lasna: process.env.LASNA_RPC_URL };
 const json = async path => JSON.parse(await readFile(path, 'utf8'));
@@ -19,7 +19,7 @@ function required(name) {
 }
 
 async function signer(role, provider) {
-  const prefix = `AEGIS_${role.toUpperCase()}`;
+  const prefix = `ARAN_${role.toUpperCase()}`;
   const [keystore, password] = await Promise.all([
     readFile(required(prefix + '_KEYSTORE'), 'utf8'),
     readFile(required(prefix + '_PASSWORD_FILE'), 'utf8'),
@@ -28,7 +28,7 @@ async function signer(role, provider) {
 }
 
 async function deploy() {
-  const roles = ['RECORDER', 'REVIEWER', 'OBSERVER', 'MODEL'].map(role => getAddress(required(`AEGIS_${role}_ADDRESS`)));
+  const roles = ['RECORDER', 'REVIEWER', 'OBSERVER', 'MODEL'].map(role => getAddress(required(`ARAN_${role}_ADDRESS`)));
   if (new Set(roles.map(value => value.toLowerCase())).size !== roles.length) throw new Error('Use four distinct role wallets');
   try { await readFile(manifestPath); throw new Error('Deployment manifest already exists'); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
@@ -53,9 +53,9 @@ async function deploy() {
     if (JSON.stringify(staged.roles) !== JSON.stringify(roles)) throw new Error('Pending deployment used different role wallets');
     const { addresses } = staged;
     for (const [name, contract, chain, args, value] of [
-      ['judge', 'FlightJudge', 'lasna', () => [], process.env.AEGIS_LASNA_FUND_WEI || '0'],
+      ['judge', 'FlightJudge', 'lasna', () => [], process.env.ARAN_LASNA_FUND_WEI || '0'],
       ['registry', 'FlightRegistry', 'base', () => [networks.base.proxy, addresses.judge, ...roles.slice(0, 2)],
-        process.env.AEGIS_BASE_FUND_WEI || '0'],
+        process.env.ARAN_BASE_FUND_WEI || '0'],
       ['source', 'FlightEvidence', 'unichain', () => roles.slice(2), '0'],
     ]) {
       if (addresses[name]) {
@@ -104,7 +104,7 @@ async function record(scene, directory, registry, provider) {
   const checkpoint = await confirmed(registry.connect(recorder).checkpoint(flightId, records.length, ZeroHash, head));
   await addRecord(records, recorder, flightId, 'Flight closed', true);
   const { packet, key, packetHash } = await encryptFlight(flightDocument(flightId, recorder.address, frame, records));
-  await writeFile(join(directory, 'flight.aegis'), packet);
+  await writeFile(join(directory, 'flight.aran'), packet);
   await writeFile(join(directory, 'key.txt'), key, { mode: 0o600 });
   const seal = await confirmed(registry.connect(recorder).sealFlight(
     flightId, actionId, records.length, head, records.at(-1).hash, frameHash, packetHash,
@@ -115,7 +115,14 @@ async function record(scene, directory, registry, provider) {
 
 async function fromSeal(directory, proof, registry) {
   const [packet, key, anchor] = await Promise.all([
-    readFile(join(directory, 'flight.aegis')), readFile(join(directory, 'key.txt'), 'utf8'),
+    readFile(join(directory, 'flight.aran')).catch(async error => {
+      if (error.code !== 'ENOENT') throw error;
+      try { return await readFile(join(directory, 'flight.rotorwitness')); }
+      catch (legacyError) {
+        if (legacyError.code !== 'ENOENT') throw legacyError;
+        return readFile(join(directory, 'flight.aegis'));
+      }
+    }), readFile(join(directory, 'key.txt'), 'utf8'),
     readFlightAnchor(registry, proof),
   ]);
   const verified = await verifyPacket(packet, key.trim(), anchor);

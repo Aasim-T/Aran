@@ -58,8 +58,17 @@ export async function connect(deployment, urls = {}) {
 export async function logsFor(contract, name, flightId, fromBlock) {
   const latest = await contract.runner.getBlockNumber();
   const matches = [];
-  for (let first = fromBlock; first <= latest; first += 500) {
-    matches.push(...await contract.queryFilter(contract.filters[name](flightId), first, Math.min(first + 499, latest)));
+  const filter = contract.filters[name](flightId);
+  let width = 500;
+  for (let first = fromBlock; first <= latest;) {
+    const last = Math.min(first + width - 1, latest);
+    try {
+      matches.push(...await contract.queryFilter(filter, first, last));
+      first = last + 1;
+    } catch (error) {
+      if (error.response?.statusCode !== 413 || first === last) throw error;
+      width = Math.floor((last - first + 1) / 2);
+    }
   }
   return matches;
 }

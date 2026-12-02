@@ -281,6 +281,23 @@ input::file-selector-button { color: var(--ink); background: var(--grid); border
   .flight-stage[data-landed="true"] .flight-parcel-carried { opacity: 0; }
   .flight-stage[data-landed="true"] .flight-parcel-delivered { opacity: 1; }
 }
+.flight-stage[data-waiting="true"] :is(.flight-motion, .flight-attitude, .flight-shadow) {
+  animation-play-state: paused;
+}
+.flight-stage[data-gated="true"] :is(.flight-parcel-carried, .flight-parcel-delivered) {
+  animation: none;
+}
+.flight-stage[data-gated="true"][data-released="false"] .flight-parcel-carried { opacity: 1; }
+.flight-stage[data-gated="true"][data-released="false"] .flight-parcel-delivered { opacity: 0; }
+.flight-stage[data-gated="true"][data-released="true"] .flight-parcel-carried { opacity: 0; }
+.flight-stage[data-gated="true"][data-released="true"] .flight-parcel-delivered { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .flight-stage[data-waiting="true"] .flight-motion { transform: translateX(min(124px, 25cqi)); }
+  .flight-stage[data-waiting="true"] .flight-shadow {
+    transform: translate(calc(-50% + 2 * min(124px, 25cqi)), -50%);
+  }
+}
+
 .camera-standby { color: var(--muted); padding: 24px 20px; }
 .camera-image { position: relative; overflow: clip; }
 .camera-detection { position: absolute; border: 2px solid var(--signal); pointer-events: none; }

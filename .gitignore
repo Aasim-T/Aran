@@ -16,3 +16,8 @@ deployment.tmp
 
 /frontend/.venv/
 /frontend/efficientdet_lite0.tflite
+/frontend/.bots/
+
+# Local release gate deployments
+/frontend/release-deployment.json
+/frontend/release-deployment.json.pending

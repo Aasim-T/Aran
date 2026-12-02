@@ -1,13 +1,14 @@
 export const FLIGHT_DURATION = 12000;
 
-export default function FlightScene({ run, landed }) {
+export default function FlightScene({ run, landed, gated = false, waiting = false, released = false }) {
   return (
     <figure className="drone-feed flight-preview">
       <div className="feed-heading">
         <h2>3D flight simulation</h2>
-        <span>{landed ? 'Landed at base' : run ? 'In flight' : 'Ready on pad'}</span>
+        <span>{landed ? 'Landed at base' : waiting ? 'At drop zone · Awaiting permission' : run ? 'In flight' : 'Ready on pad'}</span>
       </div>
       <div className="flight-stage" aria-hidden="true" key={run} data-run={run > 0} data-landed={landed}
+        data-gated={gated} data-waiting={waiting} data-released={released}
         style={{ '--flight-time': FLIGHT_DURATION + 'ms' }}>
         <div className="flight-ground">
           <div className="flight-pad flight-pad-start">A</div>

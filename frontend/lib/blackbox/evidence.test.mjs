@@ -70,3 +70,27 @@ test('contract digest reference vector matches the browser ABI encoding', () => 
   assert.equal(digest, '0x780f74a4c189c411fa0a9f7c3869b99ff037725633d360d9b37d04d9b5d56197');
 });
 
+
+test('a release-authorization packet verifies its expanded signed record order', async () => {
+  const recorder = Wallet.createRandom();
+  const flightId = id('gated-flight');
+  const frame = new Uint8Array([3, 1, 4]);
+  const frameHash = await sha256(frame);
+  const records = [];
+  for (const [kind, value] of [
+    ['Flight started', 'Simulated parcel delivery'],
+    ['Camera captured', frameHash],
+    ['Drop intended', flightId],
+    ['Vision reported', 1],
+    ['Release authorization', {status: 'denied'}],
+    ['Actuator observed', {executed: false, reported: true, violation: true}],
+    ['Flight closed', true],
+  ]) {
+    await addRecord(records, recorder, flightId, kind, value, 1234, 'aran-release-v2');
+  }
+  const {packet, key, packetHash} = await encryptFlight(flightDocument(flightId, recorder.address, frame, records));
+  const head = records.at(-1).hash;
+  const anchor = {flightId, frame: frameHash, recorder: recorder.address, bundle: packetHash, head,
+    checkpoints: [{count: 7, previous: ZeroHash, head}]};
+  assert.deepEqual((await verifyPacket(packet, key, anchor)).records, records);
+});
