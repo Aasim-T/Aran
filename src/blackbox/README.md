@@ -1,6 +1,6 @@
-# AEGIS drone black box
+# Aran drone black box
 
-AEGIS records a simulated delivery and publishes a verdict for one rule. It checks whether a package was released while a person was detected in the marked drop zone. The black box records evidence and does not control the simulated aircraft.
+Aran records a simulated delivery and publishes a verdict for one rule. It checks whether a package was released while a person was detected in the marked drop zone. The black box records evidence and does not control the simulated aircraft.
 
 ## Local demo
 
@@ -29,7 +29,7 @@ From the repository root, install the pinned Reactive Omni dependency described 
 | Model | Unichain Sepolia | Run and attest vision inference |
 | Reviewer | Base Sepolia | Open a case for the sealed flight |
 
-Set the distinct addresses in `AEGIS_RECORDER_ADDRESS`, `AEGIS_REVIEWER_ADDRESS`, `AEGIS_OBSERVER_ADDRESS`, and `AEGIS_MODEL_ADDRESS`. Each actor sets only their own `AEGIS_<ROLE>_KEYSTORE` and `AEGIS_<ROLE>_PASSWORD_FILE` to local file paths. Use testnet accounts. The CLI uses public RPC defaults. Override them with `BASE_RPC_URL`, `UNICHAIN_RPC_URL`, and `LASNA_RPC_URL` where needed. Fund the deployer and role wallets. Set `AEGIS_LASNA_FUND_WEI` and `AEGIS_BASE_FUND_WEI` to fund the judge and callback at deployment. For debt and reserve checks or further funding, use the [Reactive debugging guide](https://dev.reactive.network/debugging).
+Set the distinct addresses in `ARAN_RECORDER_ADDRESS`, `ARAN_REVIEWER_ADDRESS`, `ARAN_OBSERVER_ADDRESS`, and `ARAN_MODEL_ADDRESS`. Each actor sets only their own `ARAN_<ROLE>_KEYSTORE` and `ARAN_<ROLE>_PASSWORD_FILE` to local file paths. Use testnet accounts. The CLI uses public RPC defaults. Override them with `BASE_RPC_URL`, `UNICHAIN_RPC_URL`, and `LASNA_RPC_URL` where needed. Fund the deployer and role wallets. Set `ARAN_LASNA_FUND_WEI` and `ARAN_BASE_FUND_WEI` to fund the judge and callback at deployment. For debt and reserve checks or further funding, use the [Reactive debugging guide](https://dev.reactive.network/debugging).
 
 ```powershell
 node scripts/blackbox.mjs deploy
@@ -40,9 +40,9 @@ node scripts/blackbox.mjs case blackbox-runs/occupied
 node scripts/blackbox.mjs proof blackbox-runs/occupied
 ```
 
-The recorder seals a short simulated flight with a checkpoint after one 15-second interval and a final checkpoint at close. To exercise separate custody, give the observer a copy of `flight.aegis` and the initial `proof.json`, plus the key through a separate channel. The observer locally verifies its copy and supplies their own observation. The model worker can use its own copy. Bring `vision.json` back to the proof directory. The proof command discovers the reports and receipts from the chains and includes only inputs accepted by Lasna. For a companion clear case use scene `clear`. For missing evidence, skip the observer action and wait for the 90-second Lasna window and the next Cron tick. The proof command prints the receipt hashes and verification outcome.
+The recorder seals a short simulated flight with a checkpoint after one 15-second interval and a final checkpoint at close. To exercise separate custody, give the observer a copy of `flight.aran` and the initial `proof.json`, plus the key through a separate channel. The observer locally verifies its copy and supplies their own observation. The model worker can use its own copy. Bring `vision.json` back to the proof directory. The proof command discovers the reports and receipts from the chains and includes only inputs accepted by Lasna. For a companion clear case use scene `clear`. For missing evidence, skip the observer action and wait for the 90-second Lasna window and the next Cron tick. The proof command prints the receipt hashes and verification outcome.
 
-To verify in the browser, supply `flight.aegis`, the completed `proof.json`, the independently obtained trusted `blackbox-deployment.json`, and the key from `key.txt`. The trusted manifest defines the expected contracts. The browser queries their public testnet receipts and locally checks the anchored ciphertext, signatures, ordered records, frame, checkpoints, and verdict. Set the matching `NEXT_PUBLIC_BASE_RPC_URL`, `NEXT_PUBLIC_UNICHAIN_RPC_URL`, or `NEXT_PUBLIC_LASNA_RPC_URL` at build time when a public RPC does not serve browser requests. Browser RPC endpoints must be public.
+To verify in the browser, supply `flight.aran`, the completed `proof.json`, the independently obtained trusted `blackbox-deployment.json`, and the key from `key.txt`. The trusted manifest defines the expected contracts. The browser queries their public testnet receipts and locally checks the anchored ciphertext, signatures, ordered records, frame, checkpoints, and verdict. Set the matching `NEXT_PUBLIC_BASE_RPC_URL`, `NEXT_PUBLIC_UNICHAIN_RPC_URL`, or `NEXT_PUBLIC_LASNA_RPC_URL` at build time when a public RPC does not serve browser requests. Browser RPC endpoints must be public.
 
 ## Verification and limits
 
