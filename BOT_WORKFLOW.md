@@ -4,11 +4,11 @@ These local Node.js workers are tools for a Codex/ChatGPT-assisted workflow. The
 
 ## Run on this Windows machine
 
-In PowerShell:
+From the repository root in PowerShell (set `$env:ARAN_FORGE` if `forge` is not on your `PATH`):
 
 ```powershell
-Set-Location 'C:\Users\Administrator\Desktop\New folder (2)\Aegis\frontend'
-$env:ARAN_FORGE = 'C:/Users/Administrator/Documents/Codex/2026-11-20/ho/work/drone-tools/node_modules/@foundry-rs/forge-win32-amd64/bin/forge.exe'
+Set-Location frontend
+# Optional: $env:ARAN_FORGE = 'C:\path\to\forge.exe'
 npm run bot:test
 npm run bot:watch
 ```

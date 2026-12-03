@@ -4,6 +4,8 @@ Aran is a flight recorder and testnet safety gate for simulated drone deliveries
 
 Aran was built for the Reactive Omni Buildathon. The [demo walkthrough](DEMO.md) includes a run order and saved testnet traces.
 
+![Aran Mission Control with the simulated drone and route](docs/assets/mission-control.webp)
+
 ## Quick start
 
 Use Node.js 22 or newer and npm. From the repository root:
@@ -76,10 +78,75 @@ Aran has two separate testnet workflows:
 
 An authorized mission in the browser creates a locally sealed flight record with links to its authorization receipts. The published incident bundle comes from the separate recorder, observer, model, and case workflow in the testnet runbook.
 
+See the [frontend architecture](frontend/ARCHITECTURE.md) for UI implementation details.
+
+<details>
+<summary>View the release and incident sequence diagrams</summary>
+
+### Preventive release authorization
+
+```mermaid
+sequenceDiagram
+    actor Operator
+    participant Console as "Mission Control (Grounded)"
+    participant API as "Local Signer API + Vision"
+    participant RG as "Base: ReleaseGate"
+    participant RP as "Lasna: ReleasePolicy"
+
+    Operator->>Console: Connect Base Sepolia wallet & select scene
+    Console->>API: POST /api/blackbox/release (requestId, scene, frame)
+    API->>RG: requestRelease(requestId, frame) [Recorder]
+    API->>API: Run EfficientDet-Lite0 on staged PNG bytes
+    alt Inference clear or occupied or uncertain
+        API->>RG: attest(requestId, frame, model, result, finding) [Model]
+        RG-->>RP: VisionAttested log triggers Reactive System react()
+        RP->>RP: Verify expiry < block.timestamp, compute allowed = (finding == 2)
+        RP-->>RG: Authenticated Callback -> resolveRelease(..., allowed)
+        API-->>Console: Return 4 tx hashes + vision JSON + status
+        alt status == allowed AND unexpired AND wallet unchanged
+            Console->>Console: Launch 3D flight, drop parcel at Pad B, seal 7 records
+        else denied or expired or unavailable
+            Console->>Operator: Keep drone grounded at Pad A and show receipt links
+        end
+    else Vision worker unavailable or failed
+        API-->>Console: Return unavailable + request link only
+        Console->>Operator: Keep drone grounded at Pad A
+    end
+```
+
+### Retrospective incident investigation
+
+```mermaid
+sequenceDiagram
+    participant Rec as "Recorder Wallet"
+    participant Rev as "Reviewer Wallet"
+    participant Obs as "Observer & Model Wallets"
+    participant FR as "Base: FlightRegistry"
+    participant FE as "Unichain: FlightEvidence"
+    participant FJ as "Lasna: FlightJudge (+ CRON10)"
+
+    Rec->>FR: openFlight() -> checkpoint() -> sealFlight(frame, bundle, head)
+    Obs->>FE: observe(released) & attestVision(finding)
+    Rev->>FR: openCase(flightId, actionId)
+    FR-->>FJ: FlightSealed + CaseOpened subscribe CRON10 (90s deadline)
+    FE-->>FJ: Observation + Vision matched by (flightId, actionId)
+    alt All inputs received with matching frame & bundle
+        FJ->>FJ: Evaluate Rule v1 -> Breach / NoBreach / Review
+    else Missing report at 90s CRON10 tick
+        FJ->>FJ: Evaluate MissingEvidence -> Review (4)
+    end
+    FJ-->>FR: Authenticated Callback -> publishVerdict(outcome, reason, digest)
+```
+
+</details>
+
 ## Testnet deployment and demo evidence
 
-| Release contract | Network | Address |
+| Contract | Network | Address |
 | --- | --- | --- |
+| FlightRegistry | Base Sepolia | [`0xf8742fC4aD9966Fe2f916C70dD4F34082E31aF5b`](https://sepolia.basescan.org/address/0xf8742fC4aD9966Fe2f916C70dD4F34082E31aF5b) |
+| FlightEvidence | Unichain Sepolia | [`0xf8742fC4aD9966Fe2f916C70dD4F34082E31aF5b`](https://sepolia.uniscan.xyz/address/0xf8742fC4aD9966Fe2f916C70dD4F34082E31aF5b) |
+| FlightJudge | Reactive Lasna | [`0xf8742fC4aD9966Fe2f916C70dD4F34082E31aF5b`](https://lasna.reactscan.net/address/0xf8742fC4aD9966Fe2f916C70dD4F34082E31aF5b) |
 | ReleaseGate | Base Sepolia | [`0xe05533f06559B7dE85a70F3B4cf5dd907598e26F`](https://sepolia.basescan.org/address/0xe05533f06559B7dE85a70F3B4cf5dd907598e26F) |
 | ReleasePolicy | Reactive Lasna | [`0x9fb650985AEDE8DC62c9C13083EF231d3EfA3C17`](https://lasna.reactscan.net/address/0x9fb650985AEDE8DC62c9C13083EF231d3EfA3C17) |
 
@@ -88,6 +155,12 @@ An authorized mission in the browser creates a locally sealed flight record with
 - **Published incident examples.** [Breach](https://sepolia.basescan.org/tx/0x23e6e7323a799f578125dfa2cab25606d93b462d8a8e8cabab918d937a516ac6), [No breach](https://sepolia.basescan.org/tx/0x42ea9a4b4af88a3635260ea1b92449ed1231c8258c3880b788ad55eef4f3af68), and [Review](https://sepolia.basescan.org/tx/0x85f1e2893e82825d0ea2ee5cd27208d85c5af2fb256310b820e08df83cb88692).
 
 For a new contract deployment, see the [release gate setup](src/blackbox/README.md#live-release-authorization) and [incident deployment steps](src/blackbox/README.md#testnet-deployment). The scripts require compiled Foundry artifacts and funded testnet accounts.
+
+## Demo screenshots
+
+- [Occupied-zone safety hold](docs/assets/authorization-denied.webp)
+- [Flight Recorder](docs/assets/flight-recorder.webp)
+- [Published Verification](docs/assets/verification.webp)
 
 ## Development and testing
 
@@ -114,3 +187,7 @@ See the [bot workflow](BOT_WORKFLOW.md) for deployment checks and continuous loc
 ## Limits
 
 Aran is a testnet prototype for simulated flights and one drop-zone rule. Signatures and hashes establish who signed a report and whether the evidence matches the seal. The verdict still depends on what the observer and model report. Reviewing a flight requires access to the encrypted record and its key. Live authorization also depends on testnet RPCs, funded signers, and callback delivery.
+
+## Credits
+
+Aran was built by [Mohammed Aasim](https://github.com/Aasim-T) and [Mohamed Kaif](https://github.com/mohamed-kaif-1). See the [asset license](frontend/public/models/LICENSE-delivery-drone.txt) for the modified drone model.
