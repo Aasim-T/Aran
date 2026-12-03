@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-export const FLIGHT_DURATION = 12000;
+import { FLIGHT_DURATION } from '../../lib/blackbox/mission-state.mjs';
+
+export { FLIGHT_DURATION };
 
 const PAD_A_X = -1.72;
 const PAD_B_X = 1.72;
