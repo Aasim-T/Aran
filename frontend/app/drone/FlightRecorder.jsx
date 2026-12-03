@@ -100,23 +100,24 @@ function computeChronographNodes(records) {
 }
 
 function CopyButton({ value, label }) {
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState('idle');
 
   async function handleCopy(event) {
     event?.stopPropagation?.();
     if (!value) return;
     try {
       await navigator.clipboard.writeText(String(value));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      setCopyState('copied');
+      setTimeout(() => setCopyState('idle'), 1800);
     } catch {
-      setCopied(false);
+      setCopyState('failed');
+      setTimeout(() => setCopyState('idle'), 2200);
     }
   }
 
   return (
     <button type="button" className="copy-btn" onClick={handleCopy} aria-label={label}>
-      {copied ? 'Copied' : 'Copy'}
+      {copyState === 'copied' ? 'Copied' : copyState === 'failed' ? 'Copy failed' : 'Copy'}
     </button>
   );
 }

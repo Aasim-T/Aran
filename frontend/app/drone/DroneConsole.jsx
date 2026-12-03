@@ -202,7 +202,7 @@ export default function DroneConsole() {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [processingStage, setProcessingStage] = useState('idle');
   const [showConfig, setShowConfig] = useState(false);
-  const [copiedKey, setCopiedKey] = useState(false);
+  const [keyCopyState, setKeyCopyState] = useState('idle');
   const [tamperState, setTamperState] = useState({
     status: 'pending',
     title: 'Awaiting flight record',
@@ -405,10 +405,11 @@ export default function DroneConsole() {
     if (!flight?.key) return;
     try {
       await navigator.clipboard.writeText(flight.key);
-      setCopiedKey(true);
-      setTimeout(() => setCopiedKey(false), 1800);
+      setKeyCopyState('copied');
+      setTimeout(() => setKeyCopyState('idle'), 1800);
     } catch {
-      setCopiedKey(false);
+      setKeyCopyState('failed');
+      setTimeout(() => setKeyCopyState('idle'), 2200);
     }
   }
 
@@ -1264,7 +1265,7 @@ export default function DroneConsole() {
                                 onClick={copyLocalKey}
                                 aria-label="Copy local decryption key"
                               >
-                                {copiedKey ? 'Copied' : 'Copy'}
+                                {keyCopyState === 'copied' ? 'Copied' : keyCopyState === 'failed' ? 'Copy failed' : 'Copy'}
                               </button>
                             </div>
                           </details>

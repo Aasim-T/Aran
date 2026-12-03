@@ -377,6 +377,7 @@ export default function FlightScene({
   const scheduleRef = useRef(null);
   const labelElsRef = useRef({});
   const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [modelLoadError, setModelLoadError] = useState(false);
 
   const stateRef = useRef({
     run,
@@ -438,6 +439,17 @@ export default function FlightScene({
     renderer.toneMappingExposure = 1.04;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+
+    const onContextLost = event => {
+      event.preventDefault();
+      setWebglUnavailable(true);
+    };
+    const onContextRestored = () => {
+      setWebglUnavailable(false);
+      scheduleRef.current?.();
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x090c12);
@@ -829,9 +841,12 @@ export default function FlightScene({
 
     let disposed = false;
     const loader = new GLTFLoader();
-    loader.load('/models/delivery-drone.glb', gltf => {
-      if (disposed) return;
-      const model = gltf.scene;
+    loader.load(
+      '/models/delivery-drone.glb',
+      gltf => {
+        if (disposed) return;
+        setModelLoadError(false);
+        const model = gltf.scene;
       model.scale.setScalar(MODEL_SCALE);
       model.rotation.y = HEADING_Y;
 
@@ -884,7 +899,12 @@ export default function FlightScene({
 
       droneAttitude.add(model);
       scheduleRef.current?.();
-    });
+    },
+    undefined,
+    () => {
+      if (!disposed) setModelLoadError(true);
+    },
+  );
 
     let rafId = 0;
     let lastFrameMs = performance.now();
@@ -1097,6 +1117,8 @@ export default function FlightScene({
       disposed = true;
       scheduleRef.current = null;
       window.cancelAnimationFrame(rafId);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       resizeObserver.disconnect();
       motionQuery.removeEventListener('change', onMotionChange);
       scene.traverse(obj => {
@@ -1195,9 +1217,11 @@ export default function FlightScene({
           </span>
         </div>
 
-        {webglUnavailable && (
+        {(webglUnavailable || modelLoadError) && (
           <div className="sim-webgl-fallback" role="status">
-            3D WebGL renderer unavailable in this browser context. Telemetry and evidence workflows remain active.
+            {webglUnavailable
+              ? '3D WebGL renderer unavailable in this browser context. Telemetry and evidence workflows remain active.'
+              : '3D drone model asset could not load. Flight progression and evidence workflows remain active.'}
           </div>
         )}
       </div>
@@ -1214,9 +1238,11 @@ export default function FlightScene({
       >
         <canvas ref={canvasRef} className="sim-canvas" aria-hidden="true" />
 
-        {webglUnavailable && (
+        {(webglUnavailable || modelLoadError) && (
           <div className="sim-webgl-fallback" role="status">
-            3D WebGL renderer unavailable in this browser context. Telemetry and evidence workflows remain active.
+            {webglUnavailable
+              ? '3D WebGL renderer unavailable in this browser context. Telemetry and evidence workflows remain active.'
+              : '3D drone model asset could not load. Flight progression and evidence workflows remain active.'}
           </div>
         )}
 

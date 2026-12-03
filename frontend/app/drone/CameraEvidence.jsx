@@ -20,7 +20,7 @@ export default function CameraEvidence({
   scenarioLabel,
 }) {
   const [showZone, setShowZone] = useState(true);
-  const [copiedHash, setCopiedHash] = useState(false);
+  const [copyState, setCopyState] = useState('idle');
   const dialogRef = useRef(null);
   const dialogOpenerRef = useRef(null);
 
@@ -56,10 +56,11 @@ export default function CameraEvidence({
     if (!frameDigest) return;
     try {
       await navigator.clipboard.writeText(frameDigest);
-      setCopiedHash(true);
-      setTimeout(() => setCopiedHash(false), 1800);
+      setCopyState('copied');
+      setTimeout(() => setCopyState('idle'), 1800);
     } catch {
-      setCopiedHash(false);
+      setCopyState('failed');
+      setTimeout(() => setCopyState('idle'), 2200);
     }
   }
 
@@ -199,7 +200,7 @@ export default function CameraEvidence({
                       onClick={copyFrameDigest}
                       aria-label="Copy frame SHA-256 hash"
                     >
-                      {copiedHash ? 'Copied' : 'Copy'}
+                      {copyState === 'copied' ? 'Copied' : copyState === 'failed' ? 'Copy failed' : 'Copy'}
                     </button>
                   )}
                 </dd>
