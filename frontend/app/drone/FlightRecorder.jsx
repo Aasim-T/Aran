@@ -445,12 +445,17 @@ const FlightRecorder = memo(function FlightRecorder({
               {selectedRecord && selectedNode && (() => {
                 const [schemaVersion, flightId, sequence, , kind, actionId, value, previousHash] =
                   selectedRecord.fields;
+                const checkpointIdx = Array.isArray(result.anchor?.checkpoints)
+                  ? result.anchor.checkpoints.findIndex(cp => cp.count === sequence)
+                  : -1;
                 const checkpointNote =
-                  sequence === 3
-                    ? 'Anchored at Checkpoint 1 (events 1–3)'
-                    : sequence === 5
-                      ? 'Anchored at Checkpoint 2 (final chain head)'
-                      : null;
+                  checkpointIdx >= 0
+                    ? `Anchored at Checkpoint ${checkpointIdx + 1}${sequence === records.length ? ' (final chain head)' : ''}`
+                    : sequence === 3 && records.length === 5
+                      ? 'Anchored at Checkpoint 1 (events 1–3)'
+                      : sequence === 5 && records.length === 5
+                        ? 'Anchored at Checkpoint 2 (final chain head)'
+                        : null;
 
                 const isCameraEvent =
                   kind === 'Camera captured' && String(value) === result.anchor?.frame;

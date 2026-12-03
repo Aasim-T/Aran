@@ -370,6 +370,9 @@ export default function FlightScene({
   scenarioLabel,
   variant = 'standalone',
   cameraMode = 'overview',
+  gated = false,
+  waiting = false,
+  released = false,
   insetRight = 0,
   insetTop = 0,
   insetBottom = 0,
@@ -384,6 +387,9 @@ export default function FlightScene({
   const stateRef = useRef({
     run,
     landed,
+    gated,
+    waiting,
+    released,
     startTime: 0,
     prevRun: 0,
     reducedMotion: false,
@@ -408,6 +414,9 @@ export default function FlightScene({
   }
   stateRef.current.run = run;
   stateRef.current.landed = landed;
+  stateRef.current.gated = gated;
+  stateRef.current.waiting = waiting;
+  stateRef.current.released = released;
   stateRef.current.cameraMode = cameraMode;
   stateRef.current.targetInsetRight = insetRight;
   stateRef.current.targetInsetTop = insetTop;
@@ -415,7 +424,7 @@ export default function FlightScene({
 
   useEffect(() => {
     scheduleRef.current?.();
-  }, [run, landed, cameraMode, insetRight, insetTop, insetBottom]);
+  }, [run, landed, gated, waiting, released, cameraMode, insetRight, insetTop, insetBottom]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -916,7 +925,8 @@ export default function FlightScene({
       lastFrameMs = nowMs;
 
       const s = stateRef.current;
-      const { run: currentRun, landed: isLanded, startTime, reducedMotion } = s;
+      const { run: currentRun, landed: isLanded, gated: isGated, released: isReleased, startTime, reducedMotion } = s;
+      const allowRelease = !isGated || isReleased;
 
       let posX = PAD_A_X;
       let posY = PAD_TOP_Y;
@@ -934,8 +944,8 @@ export default function FlightScene({
         bankZ = 0;
         bankX = 0;
         rotorThrottle = 0;
-        parcelAttached = false;
-        parcelDropped = true;
+        parcelAttached = !allowRelease;
+        parcelDropped = allowRelease;
         dropY = PAD_TOP_Y - PARCEL_MESH_BASE_Y * MODEL_SCALE;
         routeProgress = 1;
       } else if (currentRun > 0 && startTime > 0) {
@@ -1000,8 +1010,8 @@ export default function FlightScene({
           routeProgress = 1;
         }
 
-        parcelAttached = t < 0.5;
-        parcelDropped = t >= 0.5;
+        parcelAttached = !allowRelease || t < 0.5;
+        parcelDropped = allowRelease && t >= 0.5;
         if (parcelDropped) {
           const settle = smoothstep(0.5, 0.545, t);
           const startDropY = RELEASE_HOVER_Y;
@@ -1188,6 +1198,9 @@ export default function FlightScene({
         className="monolith-canvas-host"
         data-run={run > 0}
         data-landed={landed}
+        data-gated={gated}
+        data-waiting={waiting}
+        data-released={released}
         data-camera={cameraMode}
       >
         <canvas ref={canvasRef} className="sim-canvas" aria-hidden="true" />
@@ -1246,6 +1259,9 @@ export default function FlightScene({
         className="flight-stage"
         data-run={run > 0}
         data-landed={landed}
+        data-gated={gated}
+        data-waiting={waiting}
+        data-released={released}
       >
         <canvas ref={canvasRef} className="sim-canvas" aria-hidden="true" />
 

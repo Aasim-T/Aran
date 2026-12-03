@@ -5,6 +5,10 @@ const decoder = new TextDecoder('utf-8', { fatal: true });
 export const actionId = 1;
 export const recordKinds = ['Flight started', 'Drop intended', 'Camera captured', 'Actuator observed', 'Flight closed'];
 
+const releaseKinds = ['Flight started', 'Camera captured', 'Drop intended', 'Vision reported',
+  'Release authorization', 'Actuator observed', 'Flight closed'];
+const legacyVersions = ['aran-flight-v1', 'aegis-flight-v1', 'rotorwitness-flight-v1'];
+
 export const bytesOf = value => encoder.encode(JSON.stringify(value));
 export const parseBytes = bytes => JSON.parse(decoder.decode(bytes));
 export const sha256 = async bytes => hexlify(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
@@ -19,9 +23,9 @@ function fromBase64(value) {
   return Uint8Array.from(atob(value), character => character.charCodeAt(0));
 }
 
-export async function addRecord(records, signer, flightId, kind, value, time = Date.now()) {
+export async function addRecord(records, signer, flightId, kind, value, time = Date.now(), version = 'aran-flight-v1') {
   // A fixed ordered tuple provides stable bytes across Node and the browser.
-  const fields = ['aegis-flight-v1', flightId, records.length + 1, time, kind, actionId, value,
+  const fields = [version, flightId, records.length + 1, time, kind, actionId, value,
     records.at(-1)?.hash ?? ZeroHash];
   const hash = await sha256(bytesOf(fields));
   const signature = await signer.signMessage(getBytes(hash));
@@ -57,13 +61,15 @@ export async function verifyFlight(bundle, anchor) {
   if (frameHash !== anchor.frame) throw new Error('Camera frame hash differs from the seal');
   if (bundle.flightId !== anchor.flightId) throw new Error('Flight ID differs from the seal');
   if (getAddress(bundle.recorder) !== getAddress(anchor.recorder)) throw new Error('Recorder differs from the registry');
-  if (bundle.records.length !== recordKinds.length) throw new Error('Flight record count is incomplete');
+  const recordVersion = bundle.records[0]?.fields?.[0];
+  const expectedKinds = recordVersion === 'aran-release-v2' ? releaseKinds : recordKinds;
+  if (bundle.records.length !== expectedKinds.length) throw new Error('Flight record count is incomplete');
   let previous = ZeroHash;
   let previousTime = 0;
   for (const [index, record] of bundle.records.entries()) {
     const [version, flight, sequence, time, kind, action, value, link] = record.fields;
-    if (record.fields.length !== 8 || version !== 'aegis-flight-v1' || flight !== anchor.flightId
-      || sequence !== index + 1 || kind !== recordKinds[index] || action !== actionId || link !== previous
+    if (record.fields.length !== 8 || version !== recordVersion || (version !== 'aran-release-v2' && !legacyVersions.includes(version)) || flight !== anchor.flightId
+      || sequence !== index + 1 || kind !== expectedKinds[index] || action !== actionId || link !== previous
       || !Number.isSafeInteger(time) || time < previousTime || time > 8_640_000_000_000_000) {
       throw new Error(`Record ${index + 1} is missing, reordered, or invalid`);
     }

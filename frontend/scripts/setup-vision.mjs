@@ -28,7 +28,7 @@ try {
     }
     writeFileSync(file, weights);
   }
-  console.log('Vision ready. Start AEGIS with npm run dev.');
+  console.log('Vision ready. Start Aran with npm run dev.');
 } catch (error) {
   console.error('Vision setup failed. Check that Python 3.11 or 3.12 is installed. ' + error.message);
   process.exitCode = 1;

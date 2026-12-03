@@ -106,8 +106,8 @@ export async function inspectClientFile(kind, file) {
   const lowerName = file.name.toLowerCase();
 
   if (kind === 'packet') {
-    if (!lowerName.endsWith('.aran') && !lowerName.endsWith('.aegis')) {
-      return { state: 'invalid', message: 'Expected an .aran or .aegis encrypted packet.' };
+    if (!lowerName.endsWith('.aran') && !lowerName.endsWith('.aegis') && !lowerName.endsWith('.rotorwitness')) {
+      return { state: 'invalid', message: 'Expected an .aran, .aegis, or .rotorwitness encrypted packet.' };
     }
     try {
       const parsed = JSON.parse(await file.text());

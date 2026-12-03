@@ -1,6 +1,8 @@
-# Aran
+# Aran · Drone black box
 
 **A verifiable flight recorder for autonomous drone deliveries.**
+
+Aran asks Reactive Lasna to authorize a simulated parcel release before the drone drops it. A separate black box reconstructs a delivery from signed flight records, a camera frame, and an observer report.
 
 *Reactive Omni Buildathon · Simulated delivery · Cross-chain evidence*
 
@@ -10,8 +12,8 @@ When a drone delivery goes wrong, the operator may hold the only copy of the fli
 
 ## What to try first
 
-1. **Fly a delivery.** Choose a scenario, watch the simulated drone deliver a parcel and return, then inspect its timeline and camera evidence.
-2. **Compare the rule outcomes.** In the testnet workflow, with matching evidence, a release while a person is detected produces a breach. A clear frame with no person detected produces no breach. Missing, mismatched, or uncertain evidence goes to review.
+1. **Fly a gated delivery.** Choose a clear or occupied drop zone. The simulator waits at pad B for the Base authorization receipt, then places the parcel only if the allowance is still valid. Start with the [release setup](src/blackbox/README.md#live-release-authorization).
+2. **Compare the black-box verdicts.** In the testnet workflow, with matching evidence, a release while a person is detected produces a breach. A clear frame with no person detected produces no breach. Missing, mismatched, or uncertain evidence goes to review.
 3. **Check the seal.** Export the encrypted record. Click **Test one-byte tampering** to see the recorder reject an altered copy.
 
 <table>
@@ -43,7 +45,15 @@ flowchart LR
 
 The browser verifier takes the encrypted packet, decryption key, verdict proof, and trusted deployment manifest. It checks the flight records against the published receipts. Signatures establish who submitted a report. The rule still depends on the accuracy of the observer and model reports.
 
-**Demo status.** The recorder and evidence checks can run locally. Live testnet verification requires a funded deployment and a successful callback. Follow the [testnet runbook](src/blackbox/README.md) to generate and verify those receipts.
+The release gate uses a separate Base → Lasna → Base path. [ReleaseGate](src/blackbox/ReleaseGate.sol) accepts a frame-bound report from the configured model wallet. [ReleasePolicy](src/blackbox/ReleasePolicy.sol) evaluates that event on Lasna and sends the authenticated decision to Base. The recorder and verifier can still use the original black-box deployment.
+
+| Live testnet scenario | Result | Proof |
+| --- | --- | --- |
+| Clear drop zone | ALLOW | [Lasna decision](https://lasna.reactscan.net/tx/0x98e6fbcd6b090985aaa21d8c5e9c1c092e76ce1b9a76c791d9189ffe779ea949) · [Base callback](https://sepolia.basescan.org/tx/0xac481bfb68d3857423903d18be8ab2f84576469738c71b94732d09c0378eca32) |
+| Occupied drop zone | DENY | [Lasna decision](https://lasna.reactscan.net/tx/0xe9c81358e084d91c2030e83a5ac30a4e598ca68f7d4f578d178a20299b37540c) · [Base callback](https://sepolia.basescan.org/tx/0x174afe353153e530135413f39fd17f59c175b93246da01634afd80bbe5bea839) |
+| Black box: occupied zone and reported release | Breach | [Base verdict](https://sepolia.basescan.org/tx/0x23e6e7323a799f578125dfa2cab25606d93b462d8a8e8cabab918d937a516ac6) |
+| Black box: clear zone and reported release | No breach | [Base verdict](https://sepolia.basescan.org/tx/0x42ea9a4b4af88a3635260ea1b92449ed1231c8258c3880b788ad55eef4f3af68) |
+| Black box: observer report missing | Review | [Base verdict](https://sepolia.basescan.org/tx/0x85f1e2893e82825d0ea2ee5cd27208d85c5af2fb256310b820e08df83cb88692) |
 
 ## Run the demo
 
@@ -56,7 +66,7 @@ npm run setup:vision
 npm run dev
 ```
 
-Open [the local recorder](http://127.0.0.1:3000/). See the [local setup guide](src/blackbox/README.md#local-demo) for the vision worker.
+Open [the local recorder](http://127.0.0.1:3000/). Choose **Legacy black-box replay** for a local evidence-only run. See the [local setup guide](src/blackbox/README.md#local-demo) for the vision worker.
 
 From the repository root, run the contract and evidence checks:
 

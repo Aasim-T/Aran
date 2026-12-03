@@ -145,6 +145,154 @@ contract BlackBoxTest {
         require(!sent);
     }
 
+    function testUnauthorizedRolesCannotWriteOrOpenCases() public {
+        vm.prank(WITNESS);
+        vm.expectRevert(FlightRegistry.Unauthorized.selector);
+        registry.openFlight(keccak256("unauthorized"));
+        vm.expectRevert(FlightRegistry.Unauthorized.selector);
+        registry.openCase(FLIGHT, 1);
+        vm.expectRevert(FlightEvidence.Unauthorized.selector);
+        source.attestVision(FLIGHT, 1, FRAME, WEIGHTS, RESULT, 1);
+    }
+
+    function testUnauthorizedReactionAndWrongCallbackSenderRejected() public {
+        IReactive.LogRecord memory log;
+        (bool reacted,) = address(judge).call(abi.encodeCall(judge.react, (log)));
+        require(!reacted);
+        _open();
+        vm.prank(PROXY);
+        (bool delivered,) = address(registry).call(
+            abi.encodeCall(registry.publishVerdict, (address(this), FLIGHT, 1, 1, HEAD))
+        );
+        require(!delivered && registry.activeCase() == FLIGHT);
+    }
+
+    function testConfigurationAndRetryAreOwnerOnly() public {
+        FlightJudge fresh = new FlightJudge();
+        vm.prank(WITNESS);
+        vm.expectRevert(FlightJudge.InvalidConfiguration.selector);
+        fresh.configure(address(registry), address(source));
+        vm.expectRevert(FlightJudge.InvalidConfiguration.selector);
+        judge.configure(address(registry), address(source));
+        vm.expectRevert(FlightJudge.InvalidConfiguration.selector);
+        judge.retryVerdict(FLIGHT);
+        _seal();
+        _vision(1);
+        _observe(FRAME, true);
+        _open();
+        vm.prank(WITNESS);
+        vm.expectRevert(FlightJudge.InvalidConfiguration.selector);
+        judge.retryVerdict(FLIGHT);
+        judge.retryVerdict(FLIGHT);
+        require(system.callbacks() == 2);
+        _deliver();
+        _assertVerdict(1, 1);
+    }
+
+    function testCheckpointContinuityAndSealedFlightImmutability() public {
+        registry.checkpoint(FLIGHT, 2, bytes32(0), FRAME);
+        vm.expectRevert(FlightRegistry.InvalidState.selector);
+        registry.checkpoint(FLIGHT, 3, bytes32(0), HEAD);
+        vm.expectRevert(FlightRegistry.InvalidState.selector);
+        registry.checkpoint(FLIGHT, 2, FRAME, HEAD);
+        registry.sealFlight(FLIGHT, 1, 5, FRAME, HEAD, FRAME, PACKET);
+        vm.expectRevert(FlightRegistry.InvalidState.selector);
+        registry.checkpoint(FLIGHT, 6, HEAD, PACKET);
+        vm.expectRevert(FlightRegistry.InvalidState.selector);
+        registry.openFlight(FLIGHT);
+    }
+
+    function testDuplicateEvidenceCannotOverwriteOriginal() public {
+        _observe(FRAME, true);
+        vm.prank(WITNESS);
+        vm.expectRevert(FlightEvidence.InvalidEvidence.selector);
+        source.observe(FLIGHT, 1, FRAME, PACKET, false);
+        _vision(1);
+        vm.prank(MODEL);
+        vm.expectRevert(FlightEvidence.InvalidEvidence.selector);
+        source.attestVision(FLIGHT, 1, FRAME, WEIGHTS, RESULT, 2);
+        _seal();
+        _open();
+        _deliver();
+        _assertVerdict(1, 1);
+    }
+
+    function testEvidenceAtDeadlineIsExcluded() public {
+        _seal();
+        _vision(1);
+        _open();
+        vm.warp(block.timestamp + 90);
+        _observe(FRAME, true);
+        _deliver();
+        _assertVerdict(3, 4);
+    }
+
+    function testWrongActionCannotCompleteCase() public {
+        _seal();
+        _vision(1);
+        _open();
+        vm.recordLogs();
+        vm.prank(WITNESS);
+        source.observe(FLIGHT, 2, FRAME, PACKET, true);
+        _react(_latest(1301));
+        require(system.callbacks() == 0);
+        vm.warp(block.timestamp + 90);
+        _cron();
+        _deliver();
+        _assertVerdict(3, 4);
+    }
+
+    function testUnrelatedAndMalformedEventsIgnored() public {
+        _open();
+        IReactive.LogRecord memory log;
+        log.chainId = 84532;
+        log.contractAddress = address(registry);
+        log.topic0 = uint256(keccak256("FlightSealed(bytes32,uint32,bytes32,bytes32,bytes32)"));
+        log.topic1 = uint256(FLIGHT);
+        log.topic2 = 1;
+        log.data = hex"01";
+        _react(log);
+        log.data = abi.encode(FRAME, PACKET, HEAD);
+        log.chainId = 1;
+        _react(log);
+        log.chainId = 84532;
+        log.contractAddress = address(source);
+        _react(log);
+        _vision(1);
+        _observe(FRAME, true);
+        require(system.callbacks() == 0);
+        _seal();
+        _deliver();
+        _assertVerdict(1, 1);
+    }
+
+    function testOnlyOneCaseAndFinalizedCaseCannotReopen() public {
+        _open();
+        vm.prank(REVIEWER);
+        vm.expectRevert(FlightRegistry.InvalidState.selector);
+        registry.openCase(FLIGHT, 2);
+        _seal();
+        _vision(1);
+        _observe(FRAME, true);
+        _deliver();
+        vm.prank(REVIEWER);
+        vm.expectRevert(FlightRegistry.InvalidState.selector);
+        registry.openCase(FLIGHT, 1);
+    }
+
+    function testFuzzVisionAndReleaseDecision(uint8 rawFinding, bool released) public {
+        uint8 finding = uint8(uint256(rawFinding) % 3 + 1);
+        _seal();
+        _observe(FRAME, released);
+        _vision(finding);
+        _open();
+        _deliver();
+        if (finding == 3) _assertVerdict(3, 6);
+        else if (!released) _assertVerdict(2, 2);
+        else if (finding == 1) _assertVerdict(1, 1);
+        else _assertVerdict(2, 3);
+    }
+
     function _assertVerdict(uint8 expected, uint8 expectedReason) private view {
         (uint8 outcome, uint8 reason, bytes32 digest) = registry.verdicts(FLIGHT);
         require(outcome == expected && reason == expectedReason && digest != bytes32(0));

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FLIGHT_DURATION,
+  authorizationLabels,
   followUp,
   getActivePhaseLabel,
   getMonolithRailProgress,
@@ -12,14 +13,14 @@ import {
   scenarios,
 } from './mission-state.mjs';
 
-test('mission scenarios define expected profiles and outcomes', () => {
-  assert.deepEqual(Object.keys(scenarios), ['clear', 'occupied', 'missing']);
+test('mission scenarios define expected preflight profiles and authorization labels', () => {
+  assert.deepEqual(Object.keys(scenarios), ['clear', 'occupied']);
   assert.equal(scenarios.clear.code, '01');
+  assert.equal(scenarios.clear.label, 'Drop zone clear');
   assert.equal(scenarios.occupied.code, '02');
-  assert.equal(scenarios.missing.code, '03');
-  assert.equal(scenarios.clear.image, 'clear');
-  assert.equal(scenarios.occupied.image, 'occupied');
-  assert.equal(scenarios.missing.image, 'occupied');
+  assert.equal(scenarios.occupied.label, 'Someone inside the drop zone');
+  assert.equal(authorizationLabels.allowed, 'Allowed on Base Sepolia');
+  assert.equal(authorizationLabels.denied, 'Denied on Base Sepolia');
   assert.match(followUp[1], /Flag the incident/i);
   assert.match(followUp[2], /Close the case/i);
   assert.match(followUp[3], /manual review/i);
@@ -53,37 +54,38 @@ test('flight progression maps cleanly across all five milestones and rail progre
   assert.equal(getMonolithRailProgress(FLIGHT_DURATION, true), 1);
 });
 
-test('parcel attachment holds before midpoint and releases at Pad B midpoint or landing', () => {
-  assert.equal(isParcelReleased(0, false, 0), false);
-  assert.equal(isParcelReleased(FLIGHT_DURATION * 0.49, false, 1), false);
-  assert.equal(isParcelReleased(FLIGHT_DURATION * 0.5, false, 1), true);
-  assert.equal(isParcelReleased(0, true, 1), true);
+test('parcel attachment respects release authorization decision and Pad B midpoint', () => {
+  assert.equal(isParcelReleased(0, false, 0, FLIGHT_DURATION, true), false);
+  assert.equal(isParcelReleased(FLIGHT_DURATION * 0.49, false, 1, FLIGHT_DURATION, true), false);
+  assert.equal(isParcelReleased(FLIGHT_DURATION * 0.5, false, 1, FLIGHT_DURATION, true), true);
+  assert.equal(isParcelReleased(FLIGHT_DURATION * 0.5, false, 1, FLIGHT_DURATION, false), false);
+  assert.equal(isParcelReleased(0, true, 1, FLIGHT_DURATION, false), false);
+  assert.equal(isParcelReleased(0, true, 1, FLIGHT_DURATION, true), true);
 });
 
-test('railPhase state machine enforces lifecycle transitions and previous-record retention', () => {
+test('railPhase state machine enforces preflight, flight, result, and retention transitions', () => {
   assert.equal(
-    resolveRailPhase({ busy: false, operation: 'record', landed: false, result: null, hasRecordError: false, showConfig: false }),
+    resolveRailPhase({ busy: false, operation: 'record', landed: false, waiting: false, result: null, hasRecordError: false, showConfig: false }),
     'READY',
   );
   assert.equal(
-    resolveRailPhase({ busy: true, operation: 'record', landed: false, result: null, hasRecordError: false, showConfig: false }),
-    'FLIGHT_ACTIVE',
-  );
-  assert.equal(
-    resolveRailPhase({ busy: true, operation: 'record', landed: true, result: null, hasRecordError: false, showConfig: false }),
+    resolveRailPhase({ busy: true, operation: 'record', landed: false, waiting: true, result: null, hasRecordError: false, showConfig: false }),
     'EVIDENCE_PROCESSING',
   );
   assert.equal(
-    resolveRailPhase({ busy: false, operation: 'record', landed: true, result: { outcome: 2 }, hasRecordError: false, showConfig: false }),
+    resolveRailPhase({ busy: true, operation: 'record', landed: false, waiting: false, result: null, hasRecordError: false, showConfig: false }),
+    'FLIGHT_ACTIVE',
+  );
+  assert.equal(
+    resolveRailPhase({ busy: false, operation: 'record', landed: true, waiting: false, result: { records: [] }, hasRecordError: false, showConfig: false }),
     'RESULT_AVAILABLE',
   );
-  // Opening scenario selector after completion preserves result while displaying READY manifest
   assert.equal(
-    resolveRailPhase({ busy: false, operation: 'record', landed: true, result: { outcome: 2 }, hasRecordError: false, showConfig: true }),
+    resolveRailPhase({ busy: false, operation: 'record', landed: true, waiting: false, result: { records: [] }, hasRecordError: false, showConfig: true }),
     'READY',
   );
   assert.equal(
-    resolveRailPhase({ busy: false, operation: 'record', landed: true, result: null, hasRecordError: true, showConfig: false }),
+    resolveRailPhase({ busy: false, operation: 'record', landed: false, waiting: false, result: null, hasRecordError: true, showConfig: false }),
     'ERROR',
   );
 });

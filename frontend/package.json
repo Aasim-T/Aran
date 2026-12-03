@@ -1,24 +1,27 @@
 {
-    "name": "aegis-frontend",
-    "version": "1.0.0",
-    "private": true,
-    "scripts": {
-        "setup:vision": "node scripts/setup-vision.mjs",
-        "dev": "next dev --hostname 127.0.0.1",
-        "build": "next build",
-        "start": "next start --hostname 127.0.0.1",
-        "test": "node --test lib/blackbox/*.test.mjs"
-    },
-    "engines": {
-        "node": ">=20.9.0"
-    },
-    "dependencies": {
-        "@fontsource-variable/manrope": "5.3.0",
-        "@fontsource/cormorant-garamond": "5.3.0",
-        "ethers": "6.15.0",
-        "next": "16.4.6",
-        "react": "19.3.1",
-        "react-dom": "19.3.1",
-        "three": "^0.187.0"
-    }
+  "name": "aran-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "setup:vision": "node scripts/setup-vision.mjs",
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1",
+    "test": "node --test lib/blackbox/*.test.mjs app/drone/cockpit.test.mjs scripts/*.test.mjs",
+    "bot:test": "node scripts/test-bot.mjs",
+    "bot:watch": "node scripts/test-bot.mjs --watch",
+    "bot:deploy": "node scripts/deploy-bot.mjs"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "5.3.0",
+    "@fontsource/cormorant-garamond": "5.3.0",
+    "ethers": "6.15.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "^0.187.0"
+  }
 }

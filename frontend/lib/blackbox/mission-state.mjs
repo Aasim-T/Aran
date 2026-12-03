@@ -3,25 +3,25 @@ export const FLIGHT_DURATION = 12000;
 export const scenarios = {
   clear: {
     code: '01',
-    label: 'Clear drop zone',
+    label: 'Drop zone clear',
     description: 'Pad approach clear of people during parcel release.',
     image: 'clear',
-    expectation: 'Expected: No breach',
+    expectation: 'Expected: Allowed',
   },
   occupied: {
     code: '02',
-    label: 'Person in drop zone',
-    description: 'Worker remains inside Pad B perimeter when parcel releases.',
+    label: 'Someone inside the drop zone',
+    description: 'Worker inside Pad B perimeter when parcel release is requested.',
     image: 'occupied',
-    expectation: 'Expected: Rule breach',
+    expectation: 'Expected: Denied',
   },
-  missing: {
-    code: '03',
-    label: 'Missing observer report',
-    description: 'Person in drop zone while external observer report is absent.',
-    image: 'occupied',
-    expectation: 'Expected: Human review',
-  },
+};
+
+export const authorizationLabels = {
+  allowed: 'Allowed on Base Sepolia',
+  denied: 'Denied on Base Sepolia',
+  expired: 'Authorization expired',
+  unavailable: 'Authorization unavailable',
 };
 
 export const monolithFlightSteps = [
@@ -69,13 +69,13 @@ export function getMonolithRailProgress(elapsedMs, landed, durationMs = FLIGHT_D
   return 0.25 * (p / 0.18);
 }
 
-export function isParcelReleased(elapsedMs, landed, flightRun, durationMs = FLIGHT_DURATION) {
-  return Boolean(landed || (flightRun > 0 && elapsedMs >= durationMs * 0.5));
+export function isParcelReleased(elapsedMs, landed, flightRun, durationMs = FLIGHT_DURATION, released = true) {
+  return Boolean(released && (landed || (flightRun > 0 && elapsedMs >= durationMs * 0.5)));
 }
 
-export function resolveRailPhase({ busy, operation, landed, result, hasRecordError, showConfig }) {
-  if (busy && operation === 'record' && !landed) return 'FLIGHT_ACTIVE';
-  if (busy && operation === 'record' && landed && !result) return 'EVIDENCE_PROCESSING';
+export function resolveRailPhase({ busy, operation, landed, waiting = false, result, hasRecordError, showConfig }) {
+  if (busy && operation === 'record' && !landed && !waiting) return 'FLIGHT_ACTIVE';
+  if (busy && operation === 'record' && (waiting || (landed && !result))) return 'EVIDENCE_PROCESSING';
   if (result && !busy && !showConfig) return 'RESULT_AVAILABLE';
   if (hasRecordError && !showConfig) return 'ERROR';
   return 'READY';

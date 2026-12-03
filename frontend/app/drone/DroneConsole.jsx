@@ -5,7 +5,6 @@ import { Wallet, ZeroHash, hexlify, randomBytes } from 'ethers';
 import {
   addRecord,
   encryptFlight,
-  evaluateEvidence,
   flightDocument,
   outcomes,
   reasons,
@@ -13,8 +12,11 @@ import {
   verifyPacket,
 } from '../../lib/blackbox/evidence.mjs';
 import { verifyPublishedFlight } from '../../lib/blackbox/chain.mjs';
+import { releaseDisposition } from '../../lib/blackbox/release.mjs';
+import { readOperatorWallet, releaseProofLinks, verifyLaunchProof } from '../../lib/blackbox/takeoff.mjs';
 import {
   FLIGHT_DURATION,
+  authorizationLabels,
   followUp,
   getActivePhaseLabel,
   getMonolithRailProgress,
@@ -29,6 +31,11 @@ import FlightScene from './FlightScene';
 import CameraEvidence from './CameraEvidence';
 import FlightRecorder from './FlightRecorder';
 import VerificationPanel from './VerificationPanel';
+
+const scenarioTitles = {
+  clear: 'Drop zone clear',
+  occupied: 'Someone inside the drop zone',
+};
 
 const tabs = [
   { id: 'mission', label: 'Mission Control' },
@@ -78,47 +85,57 @@ function download(filename, blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function localFlight(scenarioKey, onStage) {
-  const scenario = scenarios[scenarioKey] || scenarios.clear;
-  onStage?.('sealing');
+async function sealAuthorizedFlight({
+  flightId,
+  frame,
+  frameBytes,
+  authorization,
+  links,
+  scenarioKey,
+  wait,
+  checkWallet,
+  onDisposition,
+}) {
   const recorder = Wallet.createRandom();
-  const flightId = hexlify(randomBytes(32));
   const records = [];
-  await addRecord(records, recorder, flightId, 'Flight started', scenario.label);
-  await addRecord(records, recorder, flightId, 'Drop intended', true);
-  const image = await fetch(`/blackbox/${scenario.image}.png`);
-  if (!image.ok) throw new Error('The simulated camera frame could not load.');
-  const bytes = new Uint8Array(await image.arrayBuffer());
-  const frame = await sha256(bytes);
-  await addRecord(records, recorder, flightId, 'Camera captured', frame);
-  const checkpoint = records.at(-1).hash;
-  await addRecord(records, recorder, flightId, 'Actuator observed', true);
-  const head = await addRecord(records, recorder, flightId, 'Flight closed', true);
-  const encrypted = await encryptFlight(flightDocument(flightId, recorder.address, bytes, records));
-  onStage?.('inferring');
-  const inference = await fetch('/api/blackbox/infer', {
-    method: 'POST',
-    headers: { 'Content-Type': 'image/png' },
-    body: bytes,
+  const sign = (kind, value) => addRecord(records, recorder, flightId, kind, value, Date.now(), 'aran-release-v2');
+  await sign('Flight started', 'Simulated parcel delivery');
+  await wait();
+  await sign('Camera captured', frame);
+  await sign('Drop intended', flightId);
+  let walletPresent;
+  try {
+    await checkWallet();
+    walletPresent = true;
+  } catch {
+    walletPresent = false;
+  }
+  const decision = releaseDisposition(
+    walletPresent ? authorization : { status: 'unavailable' },
+    Math.floor(Date.now() / 1000),
+  );
+  onDisposition(decision);
+  await sign('Vision reported', authorization.vision);
+  await sign('Release authorization', {
+    requestId: flightId,
+    status: decision.status,
+    expiresAt: authorization.expiresAt,
+    links,
   });
-  const vision = await inference.json();
-  if (!inference.ok) throw new Error(vision.error);
-  if (vision.frame !== frame) throw new Error('Vision used a different frame.');
-  onStage?.('evaluating');
-  const witness = scenarioKey === 'missing' ? null : { frame, bundle: encrypted.packetHash, released: true };
+  await sign('Actuator observed', decision);
+  await wait();
+  await sign('Flight closed', true);
+  const head = records.at(-1).hash;
+  const encrypted = await encryptFlight(flightDocument(flightId, recorder.address, frameBytes, records));
   const anchor = {
     flightId,
     recorder: recorder.address,
     frame,
     head,
     bundle: encrypted.packetHash,
-    checkpoints: [
-      { count: 3, previous: ZeroHash, head: checkpoint },
-      { count: records.length, previous: checkpoint, head },
-    ],
+    checkpoints: [{ count: records.length, previous: ZeroHash, head }],
   };
-  const [outcome, reason] = evaluateEvidence({ ...anchor, witness, vision });
-  return { ...encrypted, anchor, witness, vision, outcome, reason, records, links: [], scenarioKey };
+  return { ...encrypted, anchor, vision: authorization.vision, decision, records, links, scenarioKey };
 }
 
 const cameraPerspectives = [
@@ -130,6 +147,7 @@ const cameraPerspectives = [
 
 export default function DroneConsole() {
   const [activeTab, setActiveTab] = useState('mission');
+  const recordedScenario = useRef('');
   const [scenario, setScenario] = useState('clear');
   const [flight, setFlight] = useState(null);
   const [imported, setImported] = useState(null);
@@ -142,15 +160,23 @@ export default function DroneConsole() {
   const [flightRun, setFlightRun] = useState(0);
   const [landed, setLanded] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
-  const [processingStage, setProcessingStage] = useState('idle');
+  const [gated, setGated] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [decision, setDecision] = useState(null);
+  const [operator, setOperator] = useState('');
+  const [walletMessage, setWalletMessage] = useState('');
+  const [connecting, setConnecting] = useState(false);
+  const [proofLinks, setProofLinks] = useState([]);
   const [showConfig, setShowConfig] = useState(false);
   const [keyCopyState, setKeyCopyState] = useState('idle');
   const [tamperState, setTamperState] = useState({
     status: 'pending',
     title: 'Awaiting flight record',
-    detail: 'Launch a simulated mission to seal an encrypted packet and test one-byte tampering.',
+    detail: 'Launch a mission to seal an encrypted packet and test one-byte tampering.',
   });
 
+  const walletEpoch = useRef(0);
+  const inProgress = useRef(false);
   const configHeadingRef = useRef(null);
   const outcomeHeadingRef = useRef(null);
   const monolithRef = useRef(null);
@@ -165,6 +191,39 @@ export default function DroneConsole() {
 
   const result = imported ?? flight;
   const recordCount = result?.records?.length ?? 0;
+
+  useEffect(() => {
+    const provider = window.ethereum;
+    if (!provider?.on) return undefined;
+    const reset = () => {
+      walletEpoch.current += 1;
+      setOperator('');
+      setWalletMessage('Wallet or network changed. Reconnect on Base Sepolia.');
+    };
+    const events = ['accountsChanged', 'chainChanged', 'disconnect'];
+    events.forEach(event => provider.on(event, reset));
+    return () => events.forEach(event => provider.removeListener?.(event, reset));
+  }, []);
+
+  async function connectWallet() {
+    setConnecting(true);
+    setWalletMessage('');
+    setOperator('');
+    try {
+      const provider = window.ethereum;
+      if (!provider?.request) throw new Error('Open Aran in a browser with an Ethereum wallet.');
+      await provider.request({ method: 'eth_requestAccounts' });
+      const epoch = walletEpoch.current;
+      const address = await readOperatorWallet(provider);
+      if (epoch !== walletEpoch.current) throw new Error('Wallet changed. Reconnect on Base Sepolia.');
+      setOperator(address);
+      setWalletMessage('Base Sepolia wallet connected.');
+    } catch (err) {
+      setWalletMessage(err.message || 'Wallet connection was not completed.');
+    } finally {
+      setConnecting(false);
+    }
+  }
 
   const measureNavPill = useCallback(shouldAnimate => {
     const navEl = navRef.current;
@@ -206,8 +265,9 @@ export default function DroneConsole() {
       ro.disconnect();
     };
   }, [measureNavPill]);
-  const showFrame = landed || Boolean(imported);
-  const activeScenario = scenarios[scenario];
+
+  const showFrame = Boolean(frameUrl);
+  const activeScenario = scenarios[scenario] || scenarios.clear;
   const detections = Array.isArray(result?.vision?.detections) ? result.vision.detections : [];
   const inZoneCount = detections.filter(d => d.inZone).length;
   const sealStateText = imported
@@ -219,7 +279,8 @@ export default function DroneConsole() {
         : 'Pending';
 
   const hasRecordError = operation === 'record' && Boolean(error) && !busy;
-  const railPhase = resolveRailPhase({ busy, operation, landed, result, hasRecordError, showConfig });
+  const showAuthorization = gated && !imported;
+  const railPhase = resolveRailPhase({ busy, operation, landed, waiting, result, hasRecordError, showConfig });
 
   useEffect(() => {
     const syncFromHash = () => {
@@ -355,68 +416,132 @@ export default function DroneConsole() {
   }
 
   async function run() {
+    if (inProgress.current || busy || !operator) return;
+    inProgress.current = true;
+    recordedScenario.current = activeScenario.label;
+    const provider = window.ethereum;
+    const epoch = walletEpoch.current;
+    const checkWallet = async () => {
+      const current = await readOperatorWallet(provider);
+      if (current !== operator || epoch !== walletEpoch.current) throw new Error('Wallet changed during the mission.');
+    };
+
     setOperation('record');
     setBusy(true);
+    setFlightRun(0);
+    setElapsedMs(0);
     setError('');
     setFlight(null);
+    setProofLinks([]);
     setShowConfig(false);
-    setCopiedKey(false);
-    setProcessingStage('idle');
-    setStatus('Running simulated delivery mission…');
+    setKeyCopyState('idle');
+    setStatus('Preflight: checking the wallet and fetching confirmed receipts. Drone grounded.');
     setLanded(false);
-    setElapsedMs(0);
-    setFlightRun(previous => previous + 1);
+    setWaiting(false);
+    setDecision(null);
+    setGated(true);
     setImported(null);
-    if (frameUrl) URL.revokeObjectURL(frameUrl);
-    setFrameUrl('');
+    setFrameUrl(prevUrl => {
+      if (prevUrl) URL.revokeObjectURL(prevUrl);
+      return '';
+    });
     setTamperState({
       status: 'pending',
-      title: 'Recording telemetry…',
-      detail: 'Flight events are being sequenced and sealed.',
+      title: 'Awaiting authorization…',
+      detail: 'Checking preflight release authorization before takeoff.',
     });
 
     let ticker = null;
     try {
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!reduced) {
+      await checkWallet();
+      const image = await fetch(`/blackbox/${scenario}.png`);
+      if (!image.ok) throw new Error('The simulated camera frame could not load.');
+      const frameBytes = new Uint8Array(await image.arrayBuffer());
+      const frame = await sha256(frameBytes);
+      const flightId = hexlify(randomBytes(32));
+      setFrameUrl(URL.createObjectURL(new Blob([frameBytes], { type: 'image/png' })));
+      setWaiting(true);
+      await checkWallet();
+
+      const response = await fetch('/api/blackbox/release', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestId: flightId, scene: scenario, frame }),
+        signal: AbortSignal.timeout(110000),
+      });
+      if (!response.ok) throw new Error('Testnet authorization service is unavailable. Check the local deployment setup.');
+      const authorization = await response.json();
+      if (authorization?.status === 'denied') {
+        setProofLinks(releaseProofLinks(authorization, flightId, frame));
+        setDecision(releaseDisposition(authorization, Math.floor(Date.now() / 1000)));
+        throw new Error('Testnet authorization denied takeoff. Drone grounded.');
+      }
+
+      const links = verifyLaunchProof(authorization, flightId, frame, Math.floor(Date.now() / 1000));
+      const current = await readOperatorWallet(provider);
+      if (provider !== window.ethereum || current !== operator || epoch !== walletEpoch.current) {
+        throw new Error('Wallet or network changed during preflight. Drone grounded.');
+      }
+      verifyLaunchProof(authorization, flightId, frame, Math.floor(Date.now() / 1000));
+      setProofLinks(links);
+      setWaiting(false);
+      setStatus('Confirmed testnet receipts fetched. Simulated takeoff started.');
+      setFlightRun(previous => previous + 1);
+
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!reducedMotion) {
         const started = performance.now();
         ticker = setInterval(() => {
           setElapsedMs(Math.min(FLIGHT_DURATION, performance.now() - started));
         }, 150);
-        await new Promise(resolve => setTimeout(resolve, FLIGHT_DURATION));
       }
+      const wait = () => (reducedMotion ? Promise.resolve() : new Promise(resolve => setTimeout(resolve, FLIGHT_DURATION / 2)));
+
+      const created = await sealAuthorizedFlight({
+        flightId,
+        frame,
+        frameBytes,
+        authorization,
+        links,
+        scenarioKey: scenario,
+        wait,
+        checkWallet,
+        onDisposition: resultDisposition => {
+          setDecision(resultDisposition);
+          setStatus(resultDisposition.executed ? 'Parcel placed. Returning to base.' : 'Returning to base with the parcel.');
+        },
+      });
       if (ticker) {
         clearInterval(ticker);
         ticker = null;
       }
       setElapsedMs(FLIGHT_DURATION);
       setLanded(true);
-      setProcessingStage('sealing');
-      setStatus('Drone returned to Pad A. Preparing local flight record and vision check…');
-      const created = await localFlight(scenario, stage => setProcessingStage(stage));
-      setProcessingStage('verifying');
       await verifyPacket(created.packet, created.key, created.anchor);
       setFlight(created);
-      setProcessingStage('idle');
-      setStatus('Local evidence and signatures verified against simulator checkpoint.');
+      setStatus('Simulated flight record sealed locally. Its authorization links to confirmed testnet receipts.');
       setTamperState({
         status: 'confirmed',
         title: 'Integrity confirmed',
-        detail: 'SHA-256 seal, AES-256-GCM decryption, and all 5 ECDSA signatures verified locally.',
+        detail: `SHA-256 seal, AES-256-GCM decryption, and all ${created.records.length} ECDSA signatures verified locally.`,
       });
       requestAnimationFrame(() => outcomeHeadingRef.current?.focus({ preventScroll: true }));
     } catch (err) {
-      setFlight(null);
+      if (ticker) {
+        clearInterval(ticker);
+        ticker = null;
+      }
       setStatus('');
-      setProcessingStage('idle');
-      setError(err.message);
+      setError(err.message || 'Preflight could not complete.');
       setTamperState({
         status: 'error',
-        title: 'Verification failed',
-        detail: err.message,
+        title: 'Mission halted',
+        detail: err.message || 'Preflight could not complete.',
       });
     } finally {
       if (ticker) clearInterval(ticker);
+      inProgress.current = false;
+      setWaiting(false);
       setBusy(false);
     }
   }
@@ -445,6 +570,11 @@ export default function DroneConsole() {
   const verifyImport = useCallback(async event => {
     event.preventDefault();
     setOperation('verify');
+    setProofLinks([]);
+    setFlightRun(0);
+    setDecision(null);
+    setLanded(false);
+    setGated(false);
     setError('');
     const data = new FormData(event.currentTarget);
     try {
@@ -461,7 +591,7 @@ export default function DroneConsole() {
       }
       setBusy(true);
       setFlight(null);
-      setStatus('Reading testnet receipts and checking evidence…');
+      setStatus('Reading testnet receipts and checking the evidence…');
       setImported(null);
       setFrameUrl(prevUrl => {
         if (prevUrl) URL.revokeObjectURL(prevUrl);
@@ -491,17 +621,21 @@ export default function DroneConsole() {
     }
   }, [key]);
 
-  const activePhaseLabel = getActivePhaseLabel(elapsedMs, landed, busy);
+  const activePhaseLabel = waiting
+    ? 'At drop zone · Awaiting permission'
+    : getActivePhaseLabel(elapsedMs, landed, busy);
   const activeStepIndex = getMonolithStepIndex(elapsedMs, landed);
   const railProgress = getMonolithRailProgress(elapsedMs, landed);
-  const parcelReleasedLive = isParcelReleased(elapsedMs, landed, flightRun);
+  const parcelReleasedLive = isParcelReleased(elapsedMs, landed, flightRun, FLIGHT_DURATION, Boolean(decision?.executed));
   const activeDestination = parcelReleasedLive ? 'Pad A (Return)' : 'Pad B (Drop zone)';
 
   const monolithStateTitle =
     railPhase === 'FLIGHT_ACTIVE'
       ? 'IN FLIGHT'
       : railPhase === 'EVIDENCE_PROCESSING'
-        ? 'PROCESSING'
+        ? waiting
+          ? 'PREFLIGHT'
+          : 'PROCESSING'
         : railPhase === 'RESULT_AVAILABLE' || railPhase === 'ERROR'
           ? 'EVALUATED'
           : 'READY';
@@ -510,14 +644,16 @@ export default function DroneConsole() {
     railPhase === 'FLIGHT_ACTIVE'
       ? activePhaseLabel
       : railPhase === 'EVIDENCE_PROCESSING'
-        ? 'Simulation completed at Pad A. Sealing events and evaluating approach evidence.'
+        ? waiting
+          ? 'Fetching confirmed Base Sepolia and Reactive Lasna release receipts before takeoff.'
+          : 'Simulation completed at Pad A. Sealing authorized flight records.'
         : railPhase === 'RESULT_AVAILABLE'
           ? imported
             ? 'Published cross-chain flight bundle verified against configured testnets.'
-            : 'Flight completed — local browser safety-rule evaluation available.'
+            : 'Flight completed — local flight record linked to confirmed testnet receipts.'
           : railPhase === 'ERROR'
-            ? 'Flight completed — evidence evaluation unavailable.'
-            : 'Prepare delivery parameters, inspect Pad A staging, and launch flight operations.';
+            ? 'Preflight or evaluation blocked — drone grounded.'
+            : 'Connect Base Sepolia wallet, select drop-zone scenario, and verify preflight receipts.';
 
   const sceneInsetRight = !isDesktopViewport
     ? 0
@@ -533,45 +669,31 @@ export default function DroneConsole() {
       ? 28
       : 96;
 
-  const processingSteps = [
-    { id: 'completed', label: 'Flight completed at Pad A', state: 'done' },
-    {
-      id: 'sealing',
-      label: 'Sign 5 flight events & encrypt record',
-      state: processingStage === 'sealing' ? 'active' : 'done',
-    },
-    {
-      id: 'inferring',
-      label: 'Camera inference (EfficientDet-Lite0)',
-      state:
-        processingStage === 'inferring'
-          ? 'active'
-          : processingStage === 'evaluating' || processingStage === 'verifying'
-            ? 'done'
-            : 'pending',
-    },
-    {
-      id: 'evaluating',
-      label: 'Local rule evaluation & seal check',
-      state:
-        processingStage === 'evaluating' || processingStage === 'verifying'
-          ? 'active'
-          : 'pending',
-    },
-  ];
+  const processingSteps = waiting
+    ? [
+        { id: 'wallet', label: 'Verify connected Base Sepolia wallet', state: 'done' },
+        { id: 'request', label: 'Request Base & Reactive release authorization', state: 'active' },
+        { id: 'takeoff', label: 'Unlock simulated drone takeoff', state: 'pending' },
+      ]
+    : [
+        { id: 'completed', label: 'Flight completed at Pad A', state: 'done' },
+        { id: 'sealing', label: 'Sign expanded aran-release-v2 records & seal', state: 'active' },
+        { id: 'verify', label: 'Verify local AES-256-GCM custody bundle', state: 'pending' },
+      ];
 
-  const contextLabel =
-    railPhase === 'FLIGHT_ACTIVE'
+  const contextLabel = waiting
+    ? 'Grounded · Awaiting receipts'
+    : railPhase === 'FLIGHT_ACTIVE'
       ? 'Mission in flight'
-      : railPhase === 'EVIDENCE_PROCESSING'
-        ? 'Processing evidence'
-        : busy && operation === 'verify'
-          ? 'Verifying receipts'
-          : imported
-            ? 'Testnet proof verified'
-            : flight
-              ? 'Local simulation sealed'
-              : 'Simulator standby';
+      : busy && operation === 'verify'
+        ? 'Verifying receipts'
+        : imported
+          ? 'On-chain verified'
+          : flight
+            ? 'Local record sealed'
+            : operator
+              ? 'Wallet ready'
+              : 'Simulator ready';
 
   const contextDotState =
     railPhase === 'FLIGHT_ACTIVE' || railPhase === 'EVIDENCE_PROCESSING' || (busy && operation === 'verify')
@@ -663,8 +785,8 @@ export default function DroneConsole() {
         {busy && activeTab !== 'mission' && (
           <div className="active-flight-banner" role="status">
             <span>
-              {railPhase === 'EVIDENCE_PROCESSING'
-                ? 'Flight completed at Pad A — processing camera evidence and local seal.'
+              {waiting
+                ? status
                 : `Simulated mission in progress (${(elapsedMs / 1000).toFixed(1)}s / ${(FLIGHT_DURATION / 1000).toFixed(0)}s) — state preserved.`}
             </span>
             <button type="button" className="link-btn" onClick={() => switchTab('mission')}>
@@ -693,6 +815,7 @@ export default function DroneConsole() {
                 cameraMode={cameraView}
                 run={flightRun}
                 landed={landed}
+                gated={gated} waiting={false} released={Boolean(decision?.executed)}
                 sealed={Boolean(result) && !busy}
                 processing={railPhase === 'EVIDENCE_PROCESSING'}
                 hasError={hasRecordError}
@@ -705,7 +828,7 @@ export default function DroneConsole() {
                     ? activeScenario.label
                     : imported
                       ? 'Published bundle'
-                      : (scenarios[result.scenarioKey]?.label || activeScenario.label)
+                      : (scenarios[result.scenarioKey]?.label || recordedScenario.current || activeScenario.label)
                 }
               />
 
@@ -777,14 +900,18 @@ export default function DroneConsole() {
             >
               <span className="sr-only" aria-live="polite">
                 {railPhase === 'READY'
-                  ? 'Mission workspace ready for launch.'
+                  ? 'Mission workspace ready for wallet verification.'
                   : railPhase === 'FLIGHT_ACTIVE'
                     ? `Mission in flight: ${activePhaseLabel}.`
                     : railPhase === 'EVIDENCE_PROCESSING'
-                      ? 'Flight complete at Pad A. Processing camera inference and local record seal.'
+                      ? waiting
+                        ? 'Fetching preflight testnet authorization.'
+                        : 'Flight complete at Pad A. Sealing flight record.'
                       : railPhase === 'RESULT_AVAILABLE'
-                        ? `Evaluation complete: ${outcomes[result.outcome]}.`
-                        : `Evaluation unavailable: ${error}`}
+                        ? showAuthorization && decision
+                          ? `Authorization: ${authorizationLabels[decision.status]}.`
+                          : `Evaluation complete: ${outcomes[result.outcome]}.`
+                        : `Mission halted: ${error}`}
               </span>
 
               {railPhase === 'READY' && (
@@ -793,15 +920,38 @@ export default function DroneConsole() {
                     <header className="manifest-header">
                       <div className="manifest-header-top">
                         <p className="manifest-eyebrow">MISSION PREPARATION</p>
-                        <span className="manifest-count mono">3 profiles</span>
+                        <span className="manifest-count mono">2 profiles</span>
                       </div>
                       <h2 id="manifest-heading" ref={configHeadingRef} tabIndex={-1} className="manifest-title">
                         Flight Manifest
                       </h2>
                       <p className="manifest-instruction">
-                        Select one test profile to arm autonomous flight execution.
+                        Connect Base Sepolia wallet and select a scenario to request takeoff.
                       </p>
                     </header>
+
+                    <div className="manifest-wallet-block">
+                      <div className="manifest-wallet-row">
+                        <button
+                          type="button"
+                          className="btn-secondary-sm manifest-wallet-btn"
+                          onClick={connectWallet}
+                          disabled={busy || connecting}
+                        >
+                          {connecting ? 'Connecting…' : operator ? 'Reconnect wallet' : 'Connect wallet'}
+                        </button>
+                        {operator && (
+                          <span className="manifest-wallet-address mono">
+                            Base Sepolia · {operator.slice(0, 6)}…{operator.slice(-4)}
+                          </span>
+                        )}
+                      </div>
+                      {walletMessage && (
+                        <p className="feedback-status" role="status">
+                          {walletMessage}
+                        </p>
+                      )}
+                    </div>
 
                     <div className="manifest-section">
                       <fieldset className="scenario-fieldset" disabled={busy}>
@@ -824,7 +974,7 @@ export default function DroneConsole() {
                                 />
                                 <span className="cartridge-code mono">{detail.code}</span>
                                 <span className="cartridge-body">
-                                  <span className="cartridge-title">{detail.label}</span>
+                                  <span className="cartridge-title">{scenarioTitles[value] || detail.label}</span>
                                   <span className="cartridge-desc">{detail.description}</span>
                                 </span>
                                 <span className="cartridge-indicator" aria-hidden="true" />
@@ -834,6 +984,10 @@ export default function DroneConsole() {
                         </div>
                       </fieldset>
                     </div>
+
+                    <p className="manifest-guard-note">
+                      The recipient waits outside marked Pad B and collects the parcel after the drone leaves. Someone inside Pad B prevents release. The drop is blocked, not the recipient.
+                    </p>
 
                     <div className="manifest-section manifest-route-block" aria-label="Mission route schematic">
                       <div className="manifest-subrow">
@@ -867,28 +1021,16 @@ export default function DroneConsole() {
                       </ol>
                     </div>
 
-                    <div className="manifest-section manifest-profile-block">
-                      <dl className="manifest-specs" aria-label="Planned flight profile">
-                        <div>
-                          <dt>Planned duration</dt>
-                          <dd className="mono">{(FLIGHT_DURATION / 1000).toFixed(1)}s</dd>
-                        </div>
-                        <div>
-                          <dt>Execution</dt>
-                          <dd>Autonomous sim</dd>
-                        </div>
-                      </dl>
-                    </div>
-
                     <div className="manifest-footer">
                       <button
                         className="launch-btn btn-primary manifest-launch-btn"
                         type="button"
                         onClick={run}
-                        disabled={busy}
+                        disabled={busy || connecting || !operator}
+                        aria-busy={busy && operation === 'record'}
                       >
                         <span className="launch-profile-code mono">{activeScenario.code}</span>
-                        <span className="launch-label">Initiate flight</span>
+                        <span className="launch-label">Verify receipts &amp; launch</span>
                         <svg
                           className="launch-arrow"
                           width="16"
@@ -928,9 +1070,9 @@ export default function DroneConsole() {
 
               {railPhase === 'FLIGHT_ACTIVE' && (
                 <div className="monolith-phase-group" key="monolith-flight">
-                  <section className="monolith-island telemetry-island" aria-label="Live flight instruments">
+                  <section className="monolith-island telemetry-island" aria-label="Live telemetry">
                     <div className="telemetry-primary">
-                      <span className="meta-label">Elapsed / Planned</span>
+                      <span className="telemetry-eyebrow">Elapsed / Planned</span>
                       <div className="telemetry-hero mono">
                         {(elapsedMs / 1000).toFixed(1)}s
                         <span> / {(FLIGHT_DURATION / 1000).toFixed(0)}.0s</span>
@@ -990,11 +1132,13 @@ export default function DroneConsole() {
                 <div className="monolith-phase-group" key="monolith-processing">
                   <section className="monolith-island processing-island" aria-labelledby="processing-heading">
                     <div className="module-header">
-                      <h2 id="processing-heading">Evidence pipeline</h2>
-                      <span className="module-tag processing-tag">Pad A landed</span>
+                      <h2 id="processing-heading">{waiting ? 'Preflight gate' : 'Evidence pipeline'}</h2>
+                      <span className="module-tag processing-tag">
+                        {waiting ? 'Grounded · Pad A' : 'Pad A landed'}
+                      </span>
                     </div>
 
-                    <ol className="processing-checklist" aria-label="Evidence processing pipeline">
+                    <ol className="processing-checklist" aria-label="Mission processing pipeline">
                       {processingSteps.map(step => (
                         <li key={step.id} data-step-state={step.state}>
                           <span className="step-dot" aria-hidden="true" />
@@ -1009,18 +1153,18 @@ export default function DroneConsole() {
                   </section>
 
                   <div className="monolith-bottom-bar bottom-compact">
-                    <dl className="monolith-spec-strip" aria-label="Completed flight summary">
+                    <dl className="monolith-spec-strip" aria-label="Flight summary">
                       <div>
-                        <dt>Flight completed</dt>
-                        <dd className="mono">{(FLIGHT_DURATION / 1000).toFixed(1)}s</dd>
+                        <dt>Mode</dt>
+                        <dd>{waiting ? 'Preflight authorization' : 'Sealing flight'}</dd>
                       </div>
                       <div>
                         <dt>Aircraft</dt>
-                        <dd>Landed at Pad A</dd>
+                        <dd>{waiting ? 'Grounded at Pad A' : 'Landed at Pad A'}</dd>
                       </div>
                       <div>
                         <dt>Parcel</dt>
-                        <dd>Released at Pad B</dd>
+                        <dd>{decision?.executed ? 'Released at Pad B' : 'Held aboard'}</dd>
                       </div>
                     </dl>
                   </div>
@@ -1032,9 +1176,11 @@ export default function DroneConsole() {
                   <section className="monolith-island investigation-panel" aria-labelledby="error-heading">
                     <div className="investigation-section">
                       <div className="module-header">
-                        <h2 id="error-heading">Local rule evaluation</h2>
+                        <h2 id="error-heading">
+                          {showAuthorization ? 'Release authorization' : imported ? 'Published on-chain verdict' : 'No live verdict'}
+                        </h2>
                         <span className="provenance-chip" data-provenance="neutral">
-                          Failed
+                          Blocked
                         </span>
                       </div>
 
@@ -1043,18 +1189,32 @@ export default function DroneConsole() {
                           <span className="verdict-icon">
                             <OutcomeIcon outcome={null} hasError />
                           </span>
-                          <h3>Evaluation unavailable</h3>
+                          <h3>{decision ? authorizationLabels[decision.status] : 'Preflight blocked'}</h3>
                         </div>
                         <p className="verdict-reason">{error}</p>
                         <p className="verdict-disclaimer">
-                          Evidence processing did not complete. No safety-rule conclusion was drawn.
+                          {decision?.status === 'denied'
+                            ? 'Drone grounded. Parcel not released.'
+                            : 'Authorization or preflight failed. Drone remained grounded.'}
                         </p>
                       </div>
+
+                      {proofLinks.length > 0 && (
+                        <ul className="blackbox-links" aria-label="Confirmed testnet receipts">
+                          {proofLinks.map(([label, url]) => (
+                            <li key={label}>
+                              <a href={url} target="_blank" rel="noreferrer">
+                                {label} ↗
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
 
                     <div className="investigation-section">
                       <div className="postflight-secondary-row">
-                        <button type="button" className="btn-primary" onClick={run}>
+                        <button type="button" className="btn-primary" onClick={run} disabled={busy || connecting || !operator}>
                           Retry mission
                         </button>
                         <button type="button" className="btn-secondary-sm" onClick={handleOpenConfigure}>
@@ -1065,14 +1225,14 @@ export default function DroneConsole() {
                   </section>
 
                   <div className="monolith-bottom-bar bottom-compact">
-                    <dl className="monolith-spec-strip" aria-label="Completed flight summary">
+                    <dl className="monolith-spec-strip" aria-label="Halted flight summary">
                       <div>
-                        <dt>Duration</dt>
-                        <dd className="mono">{(FLIGHT_DURATION / 1000).toFixed(1)}s</dd>
+                        <dt>Aircraft</dt>
+                        <dd>Grounded at Pad A</dd>
                       </div>
                       <div>
-                        <dt>Route</dt>
-                        <dd className="mono">Pad A → Pad B → Pad A</dd>
+                        <dt>Parcel</dt>
+                        <dd>Held aboard</dd>
                       </div>
                     </dl>
                   </div>
@@ -1082,38 +1242,77 @@ export default function DroneConsole() {
               {railPhase === 'RESULT_AVAILABLE' && result && (
                 <div className="monolith-phase-group" key="monolith-evaluated">
                   <section className="monolith-island investigation-panel" aria-labelledby="verdict-heading">
-                    {/* 1. Actual Rule Verdict & 2. Supporting Explanation */}
                     <div className="investigation-section">
                       <div className="module-header">
                         <h2 id="verdict-heading" ref={outcomeHeadingRef} tabIndex={-1}>
-                          {imported ? 'Published verdict' : 'Local rule evaluation'}
+                          {showAuthorization ? 'Release authorization' : imported ? 'Published on-chain verdict' : 'No live verdict'}
                         </h2>
                         <span
                           className="provenance-chip"
-                          data-provenance={imported ? 'onchain' : 'local'}
+                          data-provenance={imported || showAuthorization ? 'onchain' : 'local'}
                         >
-                          {imported ? 'On-chain verified' : 'Local simulation'}
+                          {imported ? 'On-chain verified' : 'Testnet authorized'}
                         </span>
                       </div>
 
-                      <div className="verdict-card" data-outcome={result.outcome}>
+                      <div
+                        className="verdict-card"
+                        data-outcome={showAuthorization ? (decision?.executed ? 2 : decision ? 3 : undefined) : result?.outcome}
+                      >
                         <div className="verdict-title-row">
                           <span className="verdict-icon">
-                            <OutcomeIcon outcome={result.outcome} hasError={false} />
+                            <OutcomeIcon
+                              outcome={showAuthorization ? (decision?.executed ? 2 : 3) : result.outcome}
+                              hasError={false}
+                            />
                           </span>
-                          <h3>{outcomes[result.outcome]}</h3>
+                          <h3>
+                            {showAuthorization
+                              ? (decision ? authorizationLabels[decision.status] : 'Awaiting confirmation')
+                              : outcomes[result.outcome]}
+                          </h3>
                         </div>
-                        <p className="verdict-reason">{reasons[result.reason]}</p>
-                        <p className="verdict-followup">{followUp[result.outcome]}</p>
+                        {showAuthorization && decision ? (
+                          <>
+                            <p className="verdict-reason">
+                              {decision.executed
+                                ? 'Parcel placed at pad B.'
+                                : decision.status === 'denied'
+                                  ? 'Drone grounded. Parcel not released.'
+                                  : 'Parcel held aboard.'}
+                            </p>
+                            {decision.violation && (
+                              <p className="verdict-followup">
+                                <strong>Possible policy violation.</strong> The controlled test report says the parcel was released despite a confirmed denial. The simulator kept the parcel aboard.
+                              </p>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <p className="verdict-reason">{reasons[result.reason]}</p>
+                            <p className="verdict-followup">{followUp[result.outcome]}</p>
+                          </>
+                        )}
                         <p className="verdict-disclaimer">
                           {imported
                             ? 'Confirmed against Base Sepolia, Unichain Sepolia, and Reactive Lasna receipts.'
-                            : 'Local browser evaluation only — not an on-chain Reactive verdict.'}
+                            : 'Simulated flight record sealed locally and linked to confirmed testnet receipts.'}
                         </p>
                       </div>
+
+                      {proofLinks.length > 0 && (
+                        <ul className="blackbox-links" aria-label="Confirmed testnet receipts">
+                          {proofLinks.map(([label, url]) => (
+                            <li key={label}>
+                              <a href={url} target="_blank" rel="noreferrer">
+                                {label} ↗
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
 
-                    {/* 3. Relevant Evidence & Embedded Camera Viewer */}
                     <div className="investigation-section">
                       <dl className="mission-summary-grid" aria-label="Mission evidence summary">
                         <div>
@@ -1121,7 +1320,7 @@ export default function DroneConsole() {
                           <dd>
                             {imported
                               ? 'Imported bundle'
-                              : (scenarios[result.scenarioKey]?.label || activeScenario.label)}
+                              : (scenarios[result.scenarioKey]?.label || recordedScenario.current || activeScenario.label)}
                           </dd>
                         </div>
                         <div>
@@ -1135,12 +1334,10 @@ export default function DroneConsole() {
                           </dd>
                         </div>
                         <div>
-                          <dt>Observer report</dt>
-                          <dd>{result.witness?.released ? 'Release reported' : 'Missing'}</dd>
-                        </div>
-                        <div>
                           <dt>Parcel state</dt>
-                          <dd>Released at Pad B</dd>
+                          <dd data-released={Boolean(decision?.executed || imported?.witness?.released)}>
+                            {decision?.executed || imported?.witness?.released ? 'Released at Pad B' : 'Held aboard'}
+                          </dd>
                         </div>
                         <div>
                           <dt>Record seal</dt>
@@ -1156,11 +1353,10 @@ export default function DroneConsole() {
                         busy={busy}
                         landed={landed}
                         result={result}
-                        scenarioLabel={scenarios[result?.scenarioKey]?.label || activeScenario.label}
+                        scenarioLabel={scenarios[result?.scenarioKey]?.label || recordedScenario.current || activeScenario.label}
                       />
                     </div>
 
-                    {/* 4. Record Integrity & 5. Actions */}
                     <div className="investigation-section">
                       {tamperState.status === 'tampered' && (
                         <div className="tamper-alert-inline" role="status">
@@ -1174,9 +1370,7 @@ export default function DroneConsole() {
                           <button
                             type="button"
                             className="btn-primary full-w"
-                            onClick={() =>
-                              download('flight.aran', new Blob([flight.packet], { type: 'application/json' }))
-                            }
+                            onClick={handleDownloadPacket}
                           >
                             Download flight record
                           </button>
@@ -1184,9 +1378,9 @@ export default function DroneConsole() {
                             <button
                               type="button"
                               className="btn-secondary-sm"
-                              onClick={() => switchTab('recorder')}
+                              onClick={handleOpenRecorder}
                             >
-                              Inspect timeline
+                              Inspect {result.records.length} signed events
                             </button>
                             <button
                               type="button"
@@ -1218,8 +1412,13 @@ export default function DroneConsole() {
                       )}
 
                       <div className="postflight-secondary-row">
-                        <button type="button" className="btn-secondary-sm" onClick={run} disabled={busy}>
-                          Launch again
+                        <button
+                          type="button"
+                          className="btn-secondary-sm"
+                          onClick={run}
+                          disabled={busy || connecting || !operator}
+                        >
+                          Verify receipts &amp; launch
                         </button>
                         <button
                           type="button"
@@ -1244,7 +1443,7 @@ export default function DroneConsole() {
                       </div>
                       <div>
                         <dt>Parcel</dt>
-                        <dd>Released at Pad B</dd>
+                        <dd>{decision?.executed || imported?.witness?.released ? 'Released at Pad B' : 'Held aboard'}</dd>
                       </div>
                     </dl>
                   </div>
@@ -1271,7 +1470,7 @@ export default function DroneConsole() {
               result
                 ? imported
                   ? 'Imported bundle'
-                  : (scenarios[result.scenarioKey]?.label || '')
+                  : (scenarios[result.scenarioKey]?.label || recordedScenario.current || '')
                 : ''
             }
             durationMs={imported ? null : FLIGHT_DURATION}

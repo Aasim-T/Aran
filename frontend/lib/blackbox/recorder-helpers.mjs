@@ -4,6 +4,8 @@ export const recordMeta = {
   'Flight started': { category: 'Operation', phase: 'Pad A launch', shortLabel: 'Started' },
   'Drop intended': { category: 'Operation', phase: 'Pad B approach', shortLabel: 'Intended' },
   'Camera captured': { category: 'Camera', phase: 'Approach snapshot', shortLabel: 'Camera' },
+  'Vision reported': { category: 'Vision', phase: 'Model attestation', shortLabel: 'Vision' },
+  'Release authorization': { category: 'Policy', phase: 'Release gate', shortLabel: 'Release auth' },
   'Actuator observed': { category: 'Actuator', phase: 'Parcel release', shortLabel: 'Actuator' },
   'Flight closed': { category: 'Operation', phase: 'Pad A seal', shortLabel: 'Closed' },
 };
@@ -18,11 +20,18 @@ export const simulatorPhaseWindows = [
 
 export function formatValue(value) {
   if (typeof value === 'boolean') return value ? 'true (confirmed)' : 'false';
+  if (value && typeof value === 'object') return JSON.stringify(value);
   return String(value);
 }
 
 export function formatCompactPayload(kind, value) {
   if (typeof value === 'boolean') return value ? 'Confirmed' : 'False';
+  if (value && typeof value === 'object') {
+    if (typeof value.status === 'string') return `Status: ${value.status}`;
+    if (typeof value.executed === 'boolean') return value.executed ? 'Executed' : 'Held aboard';
+    if (typeof value.finding === 'number') return `Finding #${value.finding}`;
+    return JSON.stringify(value);
+  }
   const str = String(value);
   if (kind === 'Camera captured' && str.startsWith('0x') && str.length > 20) {
     return `${str.slice(0, 10)}…${str.slice(-6)}`;
