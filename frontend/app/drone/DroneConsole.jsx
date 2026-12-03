@@ -374,13 +374,21 @@ export default function DroneConsole() {
     bar?.querySelectorAll('button')?.[nextIndex]?.focus();
   }
 
-  function switchTab(tabId) {
+  const switchTab = useCallback(tabId => {
     setActiveTab(tabId);
     if (typeof window !== 'undefined') {
       const nextHash = tabId === 'mission' ? '#mission' : tabId === 'recorder' ? '#recorder' : '#verify';
       window.history.replaceState(null, '', nextHash);
     }
-  }
+  }, []);
+
+  const handleGoToMission = useCallback(() => switchTab('mission'), [switchTab]);
+  const handleOpenRecorder = useCallback(() => switchTab('recorder'), [switchTab]);
+  const handleGoToVerify = useCallback(() => switchTab('verify'), [switchTab]);
+
+  const handleDownloadPacket = useCallback(() => {
+    if (flight) download('flight.aran', new Blob([flight.packet], { type: 'application/json' }));
+  }, [flight]);
 
   function handleTabKeyDown(event, index) {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
@@ -480,7 +488,7 @@ export default function DroneConsole() {
     }
   }
 
-  async function checkTamper() {
+  const checkTamper = useCallback(async () => {
     if (!flight) return;
     setOperation('record');
     setError('');
@@ -499,9 +507,9 @@ export default function DroneConsole() {
         detail: `Modifying 1 byte in the encrypted flight record invalidated the bundle: ${err.message}.`,
       });
     }
-  }
+  }, [flight]);
 
-  async function verifyImport(event) {
+  const verifyImport = useCallback(async event => {
     event.preventDefault();
     setOperation('verify');
     setError('');
@@ -513,19 +521,23 @@ export default function DroneConsole() {
           throw new Error(`Choose a valid ${name} file under 5 MB.`);
         }
       }
-      if (!key.trim()) {
+      const keyInput = data.get('decryptionKey');
+      const trimmedKey = (typeof keyInput === 'string' ? keyInput : key).trim();
+      if (!trimmedKey) {
         throw new Error('Enter the decryption key.');
       }
       setBusy(true);
       setFlight(null);
       setStatus('Reading testnet receipts and checking evidence…');
       setImported(null);
-      if (frameUrl) URL.revokeObjectURL(frameUrl);
-      setFrameUrl('');
+      setFrameUrl(prevUrl => {
+        if (prevUrl) URL.revokeObjectURL(prevUrl);
+        return '';
+      });
       const packet = new Uint8Array(await data.get('packet').arrayBuffer());
       const proof = JSON.parse(await data.get('proof').text());
       const deployment = JSON.parse(await data.get('deployment').text());
-      const checked = await verifyPublishedFlight(packet, key.trim(), proof, deployment, {
+      const checked = await verifyPublishedFlight(packet, trimmedKey, proof, deployment, {
         base: process.env.NEXT_PUBLIC_BASE_RPC_URL,
         unichain: process.env.NEXT_PUBLIC_UNICHAIN_RPC_URL,
         lasna: process.env.NEXT_PUBLIC_LASNA_RPC_URL,
@@ -544,7 +556,7 @@ export default function DroneConsole() {
     } finally {
       setBusy(false);
     }
-  }
+  }, [key]);
 
   const activePhaseLabel = getActivePhaseLabel(elapsedMs, landed, busy);
   const activeStepIndex = getMonolithStepIndex(elapsedMs, landed);
@@ -1332,11 +1344,9 @@ export default function DroneConsole() {
             durationMs={imported ? null : FLIGHT_DURATION}
             isPreviousRecord={Boolean(result && showConfig && !busy)}
             onCheckTamper={checkTamper}
-            onDownloadPacket={() =>
-              flight && download('flight.aran', new Blob([flight.packet], { type: 'application/json' }))
-            }
-            onGoToMission={() => switchTab('mission')}
-            onGoToVerify={() => switchTab('verify')}
+            onDownloadPacket={handleDownloadPacket}
+            onGoToMission={handleGoToMission}
+            onGoToVerify={handleGoToVerify}
           />
         </div>
 
@@ -1356,7 +1366,7 @@ export default function DroneConsole() {
             error={error}
             imported={imported}
             onSubmit={verifyImport}
-            onOpenRecorder={() => switchTab('recorder')}
+            onOpenRecorder={handleOpenRecorder}
           />
         </div>
       </main>

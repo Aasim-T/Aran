@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 
 const findings = ['', 'Person in zone', 'No person detected', 'Uncertain'];
 
@@ -9,7 +9,7 @@ function shortHash(hash) {
   return `${hash.slice(0, 8)}…${hash.slice(-6)}`;
 }
 
-export default function CameraEvidence({
+const CameraEvidence = memo(function CameraEvidence({
   showFrame,
   frameUrl,
   fallbackImage = '/blackbox/clear.png',
@@ -250,4 +250,6 @@ export default function CameraEvidence({
       )}
     </section>
   );
-}
+});
+
+export default CameraEvidence;

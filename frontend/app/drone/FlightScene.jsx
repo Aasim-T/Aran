@@ -1044,7 +1044,7 @@ export default function FlightScene({
 
     function animate(nowMs) {
       rafId = 0;
-      if (disposed) return;
+      if (disposed || document.hidden) return;
 
       const dt = applyFlightPose(nowMs);
       const s = stateRef.current;
@@ -1106,9 +1106,17 @@ export default function FlightScene({
     }
 
     scheduleRef.current = () => {
-      if (disposed || rafId) return;
+      if (disposed || rafId || document.hidden) return;
       rafId = window.requestAnimationFrame(animate);
     };
+
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        lastFrameMs = performance.now();
+        scheduleRef.current?.();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     updateViewport();
     scheduleRef.current();
@@ -1117,6 +1125,7 @@ export default function FlightScene({
       disposed = true;
       scheduleRef.current = null;
       window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       canvas.removeEventListener('webglcontextrestored', onContextRestored);
       resizeObserver.disconnect();

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { outcomes, reasons } from '../../lib/blackbox/evidence.mjs';
 
 const TOPOLOGY_NODES = [
@@ -287,7 +287,7 @@ function IntakeRow({
   );
 }
 
-export default function VerificationPanel({
+const VerificationPanel = memo(function VerificationPanel({
   keyValue,
   onKeyChange,
   busy,
@@ -806,4 +806,6 @@ export default function VerificationPanel({
       </div>
     </section>
   );
-}
+});
+
+export default VerificationPanel;

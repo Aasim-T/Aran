@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 
 const findings = ['', 'Person in zone', 'No person detected', 'Uncertain'];
 
@@ -147,7 +147,7 @@ function StatusGlyph({ status }) {
   );
 }
 
-export default function FlightRecorder({
+const FlightRecorder = memo(function FlightRecorder({
   result,
   flight,
   imported,
@@ -802,4 +802,6 @@ export default function FlightRecorder({
       )}
     </section>
   );
-}
+});
+
+export default FlightRecorder;
