@@ -4501,6 +4501,12 @@ h3 {
   }
 }
 
+@media (max-height: 760px) and (min-width: 961px) {
+  .monolith-workspace {
+    height: clamp(540px, calc(100dvh - 102px), 960px);
+  }
+}
+
 @media (max-height: 820px), (max-width: 1366px) {
   .manifest-header {
     padding: 10px 15px 8px;
@@ -4946,5 +4952,29 @@ h3 {
 
   .vault-actions .vault-download-btn {
     width: 100%;
+  }
+
+  .trace-ledger-table th:nth-child(4),
+  .trace-ledger-table td.ledger-payload {
+    display: none;
+  }
+
+  .trace-ledger-table th,
+  .ledger-row td {
+    padding: 8px 8px;
+  }
+
+  .ledger-seq {
+    width: 34px;
+    font-size: 0.78rem;
+  }
+
+  .col-action {
+    width: 74px;
+  }
+
+  .ledger-inspect-btn {
+    min-height: 34px;
+    padding: 0 9px;
   }
 }
