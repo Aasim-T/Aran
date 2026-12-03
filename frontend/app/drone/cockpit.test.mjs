@@ -29,3 +29,8 @@ test('mission setup distinguishes the recipient from someone inside Pad B', () =
   assert.ok(cockpit.includes('The recipient waits outside marked Pad B and collects the parcel after the drone leaves.'));
   assert.ok(cockpit.includes('The drop is blocked, not the recipient.'));
 });
+
+test('mission receipts stay visible until a completed flight exposes them in Flight Recorder', () => {
+  assert.match(cockpit, /proofLinks\.length > 0 && !flight\?\.links\?\.length && <ul/);
+  assert.match(source('FlightRecorder.jsx'), /result\.links\?\.length > 0/);
+});

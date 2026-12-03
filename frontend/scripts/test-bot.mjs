@@ -8,7 +8,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 const scriptPath = fileURLToPath(import.meta.url);
 const frontend = resolve(dirname(scriptPath), '..');
 const repository = resolve(frontend, '..');
-const ignored = new Set(['node_modules', '.next', '.git', '.venv', '__pycache__', 'out', 'cache']);
+const ignored = new Set([
+  'node_modules', '.next', '.git', '.venv', '__pycache__', 'out', 'cache', 'dist', 'coverage',
+]);
+const jsTestRoots = ['app', 'lib', 'scripts'];
 const inputs = [
   'src', 'lib/reactive-lib-omni/src', 'foundry.toml',
   'frontend/app', 'frontend/lib', 'frontend/scripts', 'frontend/public',
@@ -43,6 +46,21 @@ export async function sourceFingerprint(root = repository) {
   return hash.digest('hex');
 }
 
+export async function discoverJsTests(root = frontend) {
+  const tests = [];
+  async function visit(relative) {
+    const entries = await readdir(join(root, relative), { withFileTypes: true });
+    for (const entry of entries) {
+      if (ignored.has(entry.name)) continue;
+      const path = join(relative, entry.name);
+      if (entry.isDirectory()) await visit(path);
+      else if (entry.isFile() && entry.name.endsWith('.test.mjs')) tests.push(path);
+    }
+  }
+  for (const directory of jsTestRoots) await visit(directory);
+  return tests.sort();
+}
+
 function run(command, args, cwd) {
   return new Promise(resolveResult => {
     const child = spawn(command, args, { cwd, stdio: 'inherit', windowsHide: true });
@@ -62,11 +80,13 @@ export async function runTests({ build = false } = {}) {
     console.error('Contract checks failed. Set ARAN_FORGE to the Forge executable if it is not on PATH.');
     return false;
   }
-  const workerTests = (await readdir(join(frontend, 'scripts')))
-    .filter(name => name.endsWith('.test.mjs')).sort()
-    .map(name => join('scripts', name));
-  if (!await run(process.execPath, ['--test', 'lib/blackbox/evidence.test.mjs', ...workerTests], frontend)) {
-    console.error('Evidence or worker checks failed.');
+  const jsTests = await discoverJsTests();
+  if (jsTests.length === 0) {
+    console.error('No JavaScript tests found.');
+    return false;
+  }
+  if (!await run(process.execPath, ['--test', ...jsTests], frontend)) {
+    console.error('Frontend, evidence, or worker checks failed.');
     return false;
   }
   if (build && !await run(process.execPath, ['node_modules/next/dist/bin/next', 'build'], frontend)) {

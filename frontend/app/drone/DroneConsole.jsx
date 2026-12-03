@@ -357,7 +357,7 @@ export default function DroneConsole() {
                     <p>{reasons[result.reason]}</p><p>{followUp[result.outcome]}</p>
                   </>}
                 </div>
-                {proofLinks.length > 0 && <ul className="blackbox-links" aria-label="Confirmed testnet receipts">
+                {proofLinks.length > 0 && !flight?.links?.length && <ul className="blackbox-links" aria-label="Confirmed testnet receipts">
                   {proofLinks.map(([label, url]) => <li key={label}><a href={url} target="_blank" rel="noreferrer">{label}</a></li>)}
                 </ul>}
 
