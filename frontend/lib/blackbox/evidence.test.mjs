@@ -70,3 +70,12 @@ test('contract digest reference vector matches the browser ABI encoding', () => 
   assert.equal(digest, '0x780f74a4c189c411fa0a9f7c3869b99ff037725633d360d9b37d04d9b5d56197');
 });
 
+test('exported .aran and legacy .aegis packet payloads round-trip identically', async () => {
+  const { packet, key, anchor } = await fixture();
+  const serialized = new Uint8Array(Buffer.from(packet));
+  const verifiedAran = await verifyPacket(serialized, key, anchor);
+  const verifiedLegacy = await verifyPacket(packet, key, anchor);
+  assert.deepEqual(verifiedAran.records, verifiedLegacy.records);
+  assert.deepEqual(verifiedAran.frame, verifiedLegacy.frame);
+});
+
