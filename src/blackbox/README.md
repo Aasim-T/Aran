@@ -13,9 +13,9 @@ npm run setup:vision
 npm run dev
 ```
 
-Open `http://127.0.0.1:3000/drone`. Use **Verification** to inspect a published incident bundle. Follow [Live release authorization](#live-release-authorization) to run a new mission. The Python worker runs EfficientDet-Lite0 on the staged PNG shown in Mission Control. Detection boxes appear over the PNG as a separate UI layer. These fixtures demonstrate inference on simulated input.
+Open `http://127.0.0.1:3000/` (`/drone` redirects to `/`). Use **Verification** to inspect a published incident bundle. Follow [Live release authorization](#live-release-authorization) to run a new mission. The Python worker runs EfficientDet-Lite0 on the staged PNG shown in Mission Control. Detection boxes appear over the PNG as a separate UI layer. These fixtures demonstrate inference on simulated input.
 
-For an authorized mission, the console signs flight records with a browser-local demo wallet, encrypts the packet, and verifies it against a local checkpoint. **Test one-byte tampering** changes a copy and checks it against the original seal. The on-chain verifier accepts the original incident bundle, described below.
+For an authorized mission, the console signs flight records with a browser-local demo wallet, encrypts the packet, and verifies it against a local checkpoint. Clicking **Test integrity** changes one byte in an in-memory copy and checks it against the original seal (`Modified copy rejected`). The on-chain verifier accepts the original incident bundle, described below.
 
 ## Live release authorization
 
@@ -35,7 +35,7 @@ $env:ARAN_ENABLE_RELEASE = '1'
 npm run dev
 ```
 
-At `http://127.0.0.1:3000/drone`, click **Connect wallet** on Base Sepolia, select **Drop zone clear** or **Someone inside the drop zone**, and click **Verify receipts & launch**. Aran uses its configured testnet signers for the request and attestation. The endpoint requires the opt-in flag and a same-origin loopback request, so leave the flag disabled on hosted deployments. The signed mission export is local and includes links to public authorization receipts. The **Verification** workspace verifies incident bundles from the original on-chain recorder. See the [judge walkthrough](../../DEMO.md) for the demo order and previously verified receipts.
+At `http://127.0.0.1:3000/`, click **Connect wallet** on Base Sepolia, select **Drop zone clear** or **Someone inside the drop zone**, and click **Verify receipts & launch**. Aran uses its configured testnet signers for the request and attestation. The endpoint requires the opt-in flag and a same-origin loopback request, so leave the flag disabled on hosted deployments. The signed mission export is local and includes links to public authorization receipts. The **Verification** workspace verifies incident bundles from the original on-chain recorder. See the [judge walkthrough](../../DEMO.md) for the demo order and previously verified receipts.
 
 ## Testnet deployment
 
