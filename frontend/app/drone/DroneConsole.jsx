@@ -280,7 +280,10 @@ export default function DroneConsole() {
 
   const hasRecordError = operation === 'record' && Boolean(error) && !busy;
   const showAuthorization = gated && !imported;
-  const railPhase = resolveRailPhase({ busy, operation, landed, waiting, result, hasRecordError, showConfig });
+  const safetyHold = operation === 'record' && decision?.status === 'denied';
+  const railPhase = resolveRailPhase({ busy, operation, landed, waiting, result, hasRecordError, safetyHold, showConfig });
+  const isSafetyHold = railPhase === 'SAFETY_HOLD';
+  const isHalted = isSafetyHold || railPhase === 'ERROR';
 
   useEffect(() => {
     const syncFromHash = () => {
@@ -474,7 +477,15 @@ export default function DroneConsole() {
       if (authorization?.status === 'denied') {
         setProofLinks(releaseProofLinks(authorization, flightId, frame));
         setDecision(releaseDisposition(authorization, Math.floor(Date.now() / 1000)));
-        throw new Error('Testnet authorization denied takeoff. Drone grounded.');
+        setStatus(authorization.vision.finding === 1
+          ? 'The camera detected someone inside Pad B.'
+          : 'Preflight could not confirm that Pad B was clear.');
+        setTamperState({
+          status: 'idle',
+          title: 'Takeoff blocked by safety check',
+          detail: 'The drone stayed at Pad A with the parcel. No flight record was created.',
+        });
+        return;
       }
 
       const links = verifyLaunchProof(authorization, flightId, frame, Math.floor(Date.now() / 1000));
@@ -636,8 +647,8 @@ export default function DroneConsole() {
         ? waiting
           ? 'PREFLIGHT'
           : 'PROCESSING'
-        : railPhase === 'RESULT_AVAILABLE' || railPhase === 'ERROR'
-          ? 'EVALUATED'
+        : railPhase === 'RESULT_AVAILABLE' || isHalted
+          ? isHalted ? 'GROUNDED' : 'EVALUATED'
           : 'READY';
 
   const monolithStateDesc =
@@ -651,15 +662,15 @@ export default function DroneConsole() {
           ? imported
             ? 'Published cross-chain flight bundle verified against configured testnets.'
             : 'Flight completed — local flight record linked to confirmed testnet receipts.'
-          : railPhase === 'ERROR'
-            ? 'Preflight or evaluation blocked — drone grounded.'
+          : isHalted
+            ? isSafetyHold ? 'Safety check blocked takeoff. The parcel is still aboard.' : 'Preflight or evaluation blocked — drone grounded.'
             : 'Connect Base Sepolia wallet, select drop-zone scenario, and verify preflight receipts.';
 
   const sceneInsetRight = !isDesktopViewport
     ? 0
     : railPhase === 'FLIGHT_ACTIVE'
       ? 40
-      : railPhase === 'RESULT_AVAILABLE' || railPhase === 'ERROR'
+      : railPhase === 'RESULT_AVAILABLE' || isHalted
         ? 392
         : 388;
   const sceneInsetTop = isDesktopViewport ? 132 : 84;
@@ -911,7 +922,7 @@ export default function DroneConsole() {
                         ? showAuthorization && decision
                           ? `Authorization: ${authorizationLabels[decision.status]}.`
                           : `Evaluation complete: ${outcomes[result.outcome]}.`
-                        : `Mission halted: ${error}`}
+                        : isSafetyHold ? status : `Mission halted: ${error}`}
               </span>
 
               {railPhase === 'READY' && (
@@ -1171,7 +1182,7 @@ export default function DroneConsole() {
                 </div>
               )}
 
-              {railPhase === 'ERROR' && (
+              {isHalted && (
                 <div className="monolith-phase-group" key="monolith-error">
                   <section className="monolith-island investigation-panel" aria-labelledby="error-heading">
                     <div className="investigation-section">
@@ -1184,17 +1195,17 @@ export default function DroneConsole() {
                         </span>
                       </div>
 
-                      <div className="verdict-card" data-error="true" role="alert">
+                      <div className="verdict-card" data-error={!isSafetyHold} data-outcome={isSafetyHold ? 3 : undefined} role={isSafetyHold ? undefined : 'alert'}>
                         <div className="verdict-title-row">
                           <span className="verdict-icon">
-                            <OutcomeIcon outcome={null} hasError />
+                            <OutcomeIcon outcome={isSafetyHold ? 3 : null} hasError={!isSafetyHold} />
                           </span>
-                          <h3>{decision ? authorizationLabels[decision.status] : 'Preflight blocked'}</h3>
+                          <h3>{isSafetyHold ? 'Takeoff blocked by safety check' : 'Preflight failed'}</h3>
                         </div>
-                        <p className="verdict-reason">{error}</p>
+                        <p className="verdict-reason">{isSafetyHold ? status : error}</p>
                         <p className="verdict-disclaimer">
                           {decision?.status === 'denied'
-                            ? 'Drone grounded. Parcel not released.'
+                            ? 'Base Sepolia denied authorization. The drone stayed at Pad A with the parcel.'
                             : 'Authorization or preflight failed. Drone remained grounded.'}
                         </p>
                       </div>
@@ -1212,7 +1223,7 @@ export default function DroneConsole() {
 
                     <div className="investigation-section">
                       <div className="postflight-secondary-row">
-                        <button type="button" className="btn-primary" onClick={run} disabled={busy || connecting || !operator}>
+                        <button type="button" className="btn-primary" onClick={run} disabled={busy || connecting || !operator} hidden={isSafetyHold}>
                           Retry mission
                         </button>
                         <button type="button" className="btn-secondary-sm" onClick={handleOpenConfigure}>

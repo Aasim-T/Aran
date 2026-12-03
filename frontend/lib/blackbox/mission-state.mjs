@@ -73,10 +73,11 @@ export function isParcelReleased(elapsedMs, landed, flightRun, durationMs = FLIG
   return Boolean(released && (landed || (flightRun > 0 && elapsedMs >= durationMs * 0.5)));
 }
 
-export function resolveRailPhase({ busy, operation, landed, waiting = false, result, hasRecordError, showConfig }) {
+export function resolveRailPhase({ busy, operation, landed, waiting = false, result, hasRecordError, safetyHold, showConfig }) {
   if (busy && operation === 'record' && !landed && !waiting) return 'FLIGHT_ACTIVE';
   if (busy && operation === 'record' && (waiting || (landed && !result))) return 'EVIDENCE_PROCESSING';
   if (result && !busy && !showConfig) return 'RESULT_AVAILABLE';
+  if (safetyHold && !busy && !showConfig) return 'SAFETY_HOLD';
   if (hasRecordError && !showConfig) return 'ERROR';
   return 'READY';
 }
