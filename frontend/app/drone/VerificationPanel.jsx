@@ -306,6 +306,24 @@ export default function VerificationPanel({
   const [selectedNodeId, setSelectedNodeId] = useState('lasna');
 
   const formRef = useRef(null);
+  const nodeBtnRefs = useRef([]);
+
+  const handleTopologyKeyDown = (event, index) => {
+    let nextIndex = null;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIndex = (index + 1) % TOPOLOGY_NODES.length;
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIndex = (index - 1 + TOPOLOGY_NODES.length) % TOPOLOGY_NODES.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = TOPOLOGY_NODES.length - 1;
+    }
+    if (nextIndex === null) return;
+    event.preventDefault();
+    setSelectedNodeId(TOPOLOGY_NODES[nextIndex].id);
+    nodeBtnRefs.current[nextIndex]?.focus();
+  };
   const verifying = busy && operation === 'verify';
   const hasKey = Boolean(keyValue.trim());
   const keyCheck = validateHexKeyFormat(keyValue);
@@ -388,12 +406,15 @@ export default function VerificationPanel({
 
           <div className="verify-topology" role="group" aria-label="Cross-chain verification architecture">
             <div className="topology-sources">
-              {TOPOLOGY_NODES.slice(0, 2).map((node) => {
+              {TOPOLOGY_NODES.slice(0, 2).map((node, idx) => {
                 const active = selectedNodeId === node.id;
                 const matched = nodeVerified(node.id);
                 return (
                   <button
                     key={node.id}
+                    ref={(el) => {
+                      nodeBtnRefs.current[idx] = el;
+                    }}
                     type="button"
                     className="topo-node"
                     data-network={node.network}
@@ -401,6 +422,7 @@ export default function VerificationPanel({
                     data-verified={matched ? 'true' : undefined}
                     aria-pressed={active}
                     onClick={() => setSelectedNodeId(node.id)}
+                    onKeyDown={(event) => handleTopologyKeyDown(event, idx)}
                   >
                     <div className="topo-node-top">
                       <span className="topo-step mono">{node.step}</span>
@@ -440,6 +462,9 @@ export default function VerificationPanel({
               const matched = nodeVerified(hub.id);
               return (
                 <button
+                  ref={(el) => {
+                    nodeBtnRefs.current[2] = el;
+                  }}
                   type="button"
                   className="topo-node topo-node-hub"
                   data-network={hub.network}
@@ -447,6 +472,7 @@ export default function VerificationPanel({
                   data-verified={matched ? 'true' : undefined}
                   aria-pressed={active}
                   onClick={() => setSelectedNodeId(hub.id)}
+                  onKeyDown={(event) => handleTopologyKeyDown(event, 2)}
                 >
                   <div className="topo-node-top">
                     <span className="topo-step mono">{hub.step}</span>
@@ -488,6 +514,9 @@ export default function VerificationPanel({
               return (
                 <button
                   key={dest.id}
+                  ref={(el) => {
+                    nodeBtnRefs.current[3] = el;
+                  }}
                   type="button"
                   className="topo-node topo-node-dest"
                   data-network={dest.network}
@@ -495,6 +524,7 @@ export default function VerificationPanel({
                   data-verified={matched ? 'true' : undefined}
                   aria-pressed={active}
                   onClick={() => setSelectedNodeId(dest.id)}
+                  onKeyDown={(event) => handleTopologyKeyDown(event, 3)}
                 >
                   <div className="topo-node-top">
                     <span className="topo-step mono">{dest.step}</span>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const findings = ['', 'Person in zone', 'No person detected', 'Uncertain'];
 
@@ -176,6 +176,21 @@ export default function FlightRecorder({
   }, [recordSignature]);
 
   const activeIndex = records.length > 0 ? Math.min(selectedIndex, records.length - 1) : 0;
+  const chronoBtnRefs = useRef([]);
+  const keyToggleBtnRef = useRef(null);
+
+  function handleChronoKeyDown(event, index) {
+    if (!chronoNodes.length) return;
+    let nextIndex = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % chronoNodes.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + chronoNodes.length) % chronoNodes.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = chronoNodes.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    setSelectedIndex(nextIndex);
+    chronoBtnRefs.current[nextIndex]?.focus();
+  }
   const { spanMs, nodes: chronoNodes } = computeChronographNodes(records);
   const selectedNode = chronoNodes[activeIndex] ?? null;
   const selectedRecord = selectedNode?.record ?? null;
@@ -341,7 +356,7 @@ export default function FlightRecorder({
                     aria-hidden="true"
                   />
                 )}
-                {chronoNodes.map(node => {
+                {chronoNodes.map((node, nodeIdx) => {
                   const isSelected = node.index === activeIndex;
                   return (
                     <div
@@ -351,6 +366,9 @@ export default function FlightRecorder({
                       style={{ left: `${node.pillPct}%` }}
                     >
                       <button
+                        ref={el => {
+                          chronoBtnRefs.current[nodeIdx] = el;
+                        }}
                         type="button"
                         className="chrono-marker-btn"
                         data-selected={isSelected}
@@ -358,6 +376,7 @@ export default function FlightRecorder({
                         aria-pressed={isSelected}
                         aria-label={`Event ${node.sequence}: ${node.kind} at ${formatDeltaMs(node.deltaMs)} (${node.isoTime.slice(11, 23)} UTC)`}
                         onClick={() => setSelectedIndex(node.index)}
+                        onKeyDown={event => handleChronoKeyDown(event, nodeIdx)}
                       >
                         <span className="chrono-seq mono">{String(node.sequence).padStart(2, '0')}</span>
                         <span className="chrono-kind">{node.meta.shortLabel}</span>
@@ -691,7 +710,17 @@ export default function FlightRecorder({
           </div>
 
           {/* 4. Cryptographic Custody & Integrity Vault Bar */}
-          <section className="trace-vault-bar" aria-label="Cryptographic custody and integrity controls">
+          <section
+            className="trace-vault-bar"
+            aria-label="Cryptographic custody and integrity controls"
+            onKeyDown={event => {
+              if (event.key === 'Escape' && keyOpen) {
+                event.preventDefault();
+                setKeyOpen(false);
+                keyToggleBtnRef.current?.focus();
+              }
+            }}
+          >
             <div className="vault-main-row">
               <div className="vault-status-cluster">
                 <div
@@ -721,6 +750,7 @@ export default function FlightRecorder({
               {isLocalMission ? (
                 <div className="vault-actions">
                   <button
+                    ref={keyToggleBtnRef}
                     type="button"
                     className="btn-secondary-sm"
                     aria-expanded={keyOpen}

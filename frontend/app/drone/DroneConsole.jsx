@@ -311,8 +311,10 @@ export default function DroneConsole() {
   useEffect(() => {
     const onFullscreenChange = () => {
       if (!document.fullscreenElement) {
-        setFocusMode(false);
-        requestAnimationFrame(() => focusBtnRef.current?.focus());
+        setFocusMode(wasFocused => {
+          if (wasFocused) requestAnimationFrame(() => focusBtnRef.current?.focus());
+          return false;
+        });
       }
     };
     document.addEventListener('fullscreenchange', onFullscreenChange);
@@ -356,6 +358,20 @@ export default function DroneConsole() {
       }
       requestAnimationFrame(() => focusBtnRef.current?.focus());
     }
+  }
+
+  function handleCameraKeyDown(event, index) {
+    let nextIndex = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % cameraPerspectives.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + cameraPerspectives.length) % cameraPerspectives.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = cameraPerspectives.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextCam = cameraPerspectives[nextIndex];
+    setCameraView(nextCam.id);
+    const bar = event.currentTarget.parentElement;
+    bar?.querySelectorAll('button')?.[nextIndex]?.focus();
   }
 
   function switchTab(tabId) {
@@ -715,6 +731,7 @@ export default function DroneConsole() {
           id="panel-mission"
           role="tabpanel"
           aria-labelledby="tab-mission"
+          inert={activeTab !== 'mission'}
           className={`workspace-panel ${activeTab === 'mission' ? 'is-active' : 'is-offscreen'}`}
         >
           <section
@@ -755,7 +772,7 @@ export default function DroneConsole() {
 
               {/* Manual Camera Perspective Selector */}
               <div className="monolith-camera-bar" role="group" aria-label="Camera perspective">
-                {cameraPerspectives.map(cam => (
+                {cameraPerspectives.map((cam, index) => (
                   <button
                     key={cam.id}
                     type="button"
@@ -764,6 +781,7 @@ export default function DroneConsole() {
                     aria-label={cam.ariaLabel}
                     title={cam.ariaLabel}
                     onClick={() => setCameraView(cam.id)}
+                    onKeyDown={event => handleCameraKeyDown(event, index)}
                   >
                     {cam.label}
                   </button>
@@ -1294,6 +1312,7 @@ export default function DroneConsole() {
           id="panel-recorder"
           role="tabpanel"
           aria-labelledby="tab-recorder"
+          inert={activeTab !== 'recorder'}
           className={`workspace-panel ${activeTab === 'recorder' ? 'is-active' : 'is-offscreen'}`}
         >
           <FlightRecorder
@@ -1324,6 +1343,7 @@ export default function DroneConsole() {
           id="panel-verify"
           role="tabpanel"
           aria-labelledby="tab-verify"
+          inert={activeTab !== 'verify'}
           className={`workspace-panel ${activeTab === 'verify' ? 'is-active' : 'is-offscreen'}`}
         >
           <VerificationPanel
