@@ -8,11 +8,11 @@ Aran asks Reactive Lasna to authorize a simulated parcel release before the dron
 
 When a drone delivery goes wrong, the operator may hold the only copy of the flight log. Aran lets a reviewer compare a signed flight record, a camera frame, and separately submitted reports. Its prototype asks one concrete question: **Was the parcel released while a person was detected in the drop zone?**
 
-[Run the demo](#run-the-demo) · [See how Reactive fits](#how-reactive-fits) · [Follow the testnet runbook](src/blackbox/README.md)
+[Run the demo](#run-the-demo) · [Judge walkthrough](DEMO.md) · [See how Reactive fits](#how-reactive-fits) · [Follow the testnet runbook](src/blackbox/README.md)
 
 ## What to try first
 
-1. **Fly a gated delivery.** Choose a clear or occupied drop zone. The simulator waits at pad B for the Base authorization receipt, then places the parcel only if the allowance is still valid. Start with the [release setup](src/blackbox/README.md#live-release-authorization).
+1. **Fly a gated delivery.** Connect a browser wallet on Base Sepolia and choose a drop-zone scenario. The simulator stays grounded until it has confirmed authorization receipts and a valid allowance. It places the parcel only if the allowance remains valid. Start with the [release setup](src/blackbox/README.md#live-release-authorization).
 2. **Compare the black-box verdicts.** In the testnet workflow, with matching evidence, a release while a person is detected produces a breach. A clear frame with no person detected produces no breach. Missing, mismatched, or uncertain evidence goes to review.
 3. **Check the seal.** Export the encrypted record. Click **Test one-byte tampering** to see the recorder reject an altered copy.
 
@@ -66,7 +66,7 @@ npm run setup:vision
 npm run dev
 ```
 
-Open [the local recorder](http://127.0.0.1:3000/). Choose **Legacy black-box replay** for a local evidence-only run. See the [local setup guide](src/blackbox/README.md#local-demo) for the vision worker.
+Open [the local console](http://127.0.0.1:3000/drone). To run a new flight, enable the [local release signer service](src/blackbox/README.md#live-release-authorization). Use the **Verification** workspace to inspect a published incident bundle without submitting a new mission. The [judge walkthrough](DEMO.md) lists the saved testnet traces.
 
 From the repository root, run the contract and evidence checks:
 

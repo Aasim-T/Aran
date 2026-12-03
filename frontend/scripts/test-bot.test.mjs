@@ -42,3 +42,25 @@ test('a missing Forge executable fails closed before any evidence tests run', as
   assert.match(result.stderr, /Contract checks failed/);
   assert.doesNotMatch(result.stdout, /PASS: all requested checks passed/);
 });
+
+test('discovers app, library, and worker tests without including generated copies', async t => {
+  const { discoverJsTests } = await import('./test-bot.mjs');
+  const root = await mkdtemp(join(tmpdir(), 'aran-discover-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const expected = [
+    ['app', 'drone', 'cockpit.test.mjs'],
+    ['lib', 'blackbox', 'takeoff.test.mjs'],
+    ['scripts', 'workers', 'worker.test.mjs'],
+  ];
+  for (const file of [
+    ...expected,
+    ['app', '.next', 'duplicate.test.mjs'],
+    ['lib', 'node_modules', 'vendor.test.mjs'],
+    ['scripts', 'build.mjs'],
+  ]) {
+    await mkdir(join(root, ...file.slice(0, -1)), { recursive: true });
+    await writeFile(join(root, ...file), '');
+  }
+
+  assert.deepEqual(await discoverJsTests(root), expected.map(file => join(...file)));
+});

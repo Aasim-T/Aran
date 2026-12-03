@@ -1199,17 +1199,15 @@ export default function DroneConsole() {
                         </p>
                       </div>
 
-                      {proofLinks.length > 0 && (
-                        <ul className="blackbox-links" aria-label="Confirmed testnet receipts">
-                          {proofLinks.map(([label, url]) => (
-                            <li key={label}>
-                              <a href={url} target="_blank" rel="noreferrer">
-                                {label} ↗
-                              </a>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                      {proofLinks.length > 0 && !flight?.links?.length && <ul className="blackbox-links" aria-label="Confirmed testnet receipts">
+                        {proofLinks.map(([label, url]) => (
+                          <li key={label}>
+                            <a href={url} target="_blank" rel="noreferrer">
+                              {label} ↗
+                            </a>
+                          </li>
+                        ))}
+                      </ul>}
                     </div>
 
                     <div className="investigation-section">
@@ -1300,17 +1298,15 @@ export default function DroneConsole() {
                         </p>
                       </div>
 
-                      {proofLinks.length > 0 && (
-                        <ul className="blackbox-links" aria-label="Confirmed testnet receipts">
-                          {proofLinks.map(([label, url]) => (
-                            <li key={label}>
-                              <a href={url} target="_blank" rel="noreferrer">
-                                {label} ↗
-                              </a>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                      {proofLinks.length > 0 && !flight?.links?.length && <ul className="blackbox-links" aria-label="Confirmed testnet receipts">
+                        {proofLinks.map(([label, url]) => (
+                          <li key={label}>
+                            <a href={url} target="_blank" rel="noreferrer">
+                              {label} ↗
+                            </a>
+                          </li>
+                        ))}
+                      </ul>}
                     </div>
 
                     <div className="investigation-section">
