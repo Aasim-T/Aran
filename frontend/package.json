@@ -6,7 +6,8 @@
         "setup:vision": "node scripts/setup-vision.mjs",
         "dev": "next dev --hostname 127.0.0.1",
         "build": "next build",
-        "start": "next start --hostname 127.0.0.1"
+        "start": "next start --hostname 127.0.0.1",
+        "test": "node --test lib/blackbox/*.test.mjs"
     },
     "engines": {
         "node": ">=20.9.0"
