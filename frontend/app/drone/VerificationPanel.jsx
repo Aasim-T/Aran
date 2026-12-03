@@ -168,11 +168,12 @@ const VerificationPanel = memo(function VerificationPanel({
   const hasKey = Boolean(keyValue.trim());
   const keyCheck = validateHexKeyFormat(keyValue);
   const readyCount = [packetFile, proofFile, deploymentFile, hasKey].filter(Boolean).length;
-  const receiptsVerified = Boolean(imported?.links?.length);
+  const receiptLinks = (imported?.links ?? []).map(([label, url]) => ({ label, url }));
+  const receiptsVerified = receiptLinks.length > 0;
 
   const selectedNode = TOPOLOGY_NODES.find((node) => node.id === selectedNodeId) || TOPOLOGY_NODES[2];
   const nodeLinks = receiptsVerified
-    ? imported.links.filter((link) => {
+    ? receiptLinks.filter((link) => {
         const lowerLabel = link.label.toLowerCase();
         return selectedNode.linkKeys.some((k) => lowerLabel.includes(k));
       })
@@ -208,13 +209,13 @@ const VerificationPanel = memo(function VerificationPanel({
     if (!receiptsVerified) return false;
     if (nodeId === 'lasna') return true;
     if (nodeId === 'base-seal') {
-      return imported.links.some((link) => /seal|case/i.test(link.label));
+      return receiptLinks.some((link) => /seal|case/i.test(link.label));
     }
     if (nodeId === 'unichain') {
-      return imported.links.some((link) => /observer|vision/i.test(link.label));
+      return receiptLinks.some((link) => /observer|vision/i.test(link.label));
     }
     if (nodeId === 'base-callback') {
-      return imported.links.some((link) => /callback/i.test(link.label));
+      return receiptLinks.some((link) => /callback/i.test(link.label));
     }
     return false;
   };
@@ -591,9 +592,9 @@ const VerificationPanel = memo(function VerificationPanel({
               </div>
 
               <div className="verify-verified-footer">
-                {imported.links?.length > 0 && (
+                {receiptsVerified && (
                   <div className="receipt-links">
-                    {imported.links.map((link) => (
+                    {receiptLinks.map((link) => (
                       <a key={link.label + link.url} href={link.url} target="_blank" rel="noreferrer" className="mono">
                         {link.label} ↗
                       </a>
