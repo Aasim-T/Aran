@@ -1,0 +1,13 @@
+Asset: Delivery Drone (Hexacopter with Parcel)
+Local File: frontend/public/models/delivery-drone.glb
+Source URL: https://vinish.dev/free-3d-models/drones (https://vinish-models.pages.dev/drones/delivery-drone.glb)
+Author: vinish.dev (https://vinish.dev/free-3d-models/)
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+License URL: https://creativecommons.org/licenses/by/4.0/
+
+Required Attribution:
+"Delivery Drone" by vinish.dev (https://vinish.dev/free-3d-models/), licensed under CC BY 4.0.
+
+Modifications Made for Aran:
+- Separated the Cardboard and Tape primitives from Mesh 0 (Delivery_Drone) into a dedicated Cargo_Parcel child node and mesh inside delivery-drone.glb so the parcel visibly rides attached during outbound flight and detaches cleanly onto Pad B at the recorded parcel release event.
+- All original vertex geometry, textures, PBR materials, and Rotor_1 through Rotor_6 hierarchies are preserved without external CDN dependencies.

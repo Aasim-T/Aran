@@ -7,6 +7,7 @@
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
+    "test": "node --test lib/blackbox/*.test.mjs app/drone/cockpit.test.mjs scripts/*.test.mjs",
     "bot:test": "node scripts/test-bot.mjs",
     "bot:watch": "node scripts/test-bot.mjs --watch",
     "bot:deploy": "node scripts/deploy-bot.mjs"
@@ -20,6 +21,7 @@
     "ethers": "6.15.0",
     "next": "16.4.6",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "three": "^0.187.0"
   }
 }
